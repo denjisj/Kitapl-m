@@ -573,7 +573,7 @@ async function addChapters(kid,list){
   try{
     for(let i=0;i<list.length;i++){const it=list[i];let dosya_url=null,dosya_yolu=null,sure=null;
       if(it.file){S.busy=`Ses yükleniyor ${i+1}/${list.length}`;render();const f=it.file;dosya_yolu=`${kid}/${String(n+1).padStart(4,'0')}-${Date.now().toString(36)}-${safeName(f.name)}`;dosya_url=await upload(dosya_yolu,f,f.type||'audio/mpeg');sure=await fileDur(f)}
-      rows.push({kitap_id:kid,sira:n++,baslik:it.baslik,metin:it.metin||null,dosya_yolu,dosya_url,sure})}
+      rows.push({kitap_id:kid,sira:n++,baslik:it.baslik,metin:it.metin||null,dosya_yolu:dosya_yolu||'',dosya_url:dosya_url||'',sure})}
     for(let i=0;i<rows.length;i+=20){S.busy=`Kaydediliyor ${Math.min(i+20,rows.length)}/${rows.length}`;render();const{error}=await sb.from('sesli_bolumler').insert(rows.slice(i,i+20));if(error)throw error}
     toast(rows.length+' bölüm eklendi')}catch(e){fail(e)}
   S.busy='';await loadBooks();render()}
