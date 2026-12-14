@@ -659,10 +659,11 @@ async function openReader(id,i){const b=S.books.find(x=>x.id===id),c=b&&b.boluml
 function matchPrev(off){off=Math.max(0,+off||0);const{kid,E}=S.pend,b=S.books.find(x=>x.id===kid),n=Math.min(b.bolumler.length,E.chapters.length-off);S.pend.off=off;
   if(n<=0)return '<p class="small" style="color:var(--red)">Bu başlangıçla eşleşecek bölüm kalmıyor.</p>';
   const ks=[...Array(Math.min(n,4)).keys()];if(n>5)ks.push(n-1);
-  return `<p class="small"><b>${n}</b> bölümün metni eşleşecek${E.chapters.length-off>n?`, EPUB'deki son ${E.chapters.length-off-n} bölüm eklenmeyecek`:''}${b.bolumler.length>n?`, kitaptaki son ${b.bolumler.length-n} bölüm metinsiz kalacak`:''}.</p>`+ks.map(k=>`<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><b>${k+1}.</b> ${esc(b.bolumler[k].baslik||'')}<br><span class="muted">← ${esc(E.chapters[k+off].baslik)}</span></div>`).join('')}
+  return `<p class="small"><b>${n}</b> bölümün metni eşleşecek${E.chapters.length-off>n?`, EPUB'de fazladan ${E.chapters.length-off-n} bölüm var (aşağıdaki kutu işaretliyse metin bölümü olarak eklenir)`:''}${b.bolumler.length>n?`, kitaptaki son ${b.bolumler.length-n} bölüm metinsiz kalacak`:''}.</p>`+ks.map(k=>`<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><b>${k+1}.</b> ${esc(b.bolumler[k].baslik||'')}<br><span class="muted">← ${esc(E.chapters[k+off].baslik)}</span></div>`).join('')}
 function matchSheet(){const b=S.books.find(x=>x.id===S.pend.kid);
   sheet(`<p class="small muted">Kitapta <b>${b.bolumler.length}</b> bölüm, EPUB'de <b>${S.pend.E.chapters.length}</b> bölüm var. EPUB bölümleri sırayla sesli bölümlere yazılır. EPUB başında önsöz gibi fazladan sayfalar varsa kaç tanesini atlayacağını gir.</p>
   <label class="f">EPUB'in başından atlanacak bölüm sayısı</label><input class="inp" type="number" min="0" value="0" data-inp="moff" inputmode="numeric"><div id="mPrev" style="margin-top:12px">${matchPrev(0)}</div>
+  <label class="kchk"><input type="checkbox" id="mExtra" checked> Sesi olmayan fazla EPUB bölümlerini de metin bölümü olarak ekle</label>
   <button class="btn pri full" style="margin-top:18px" data-act="matchGo">Eşleştir ve kaydet</button>`,'match','EPUB eşleştir','Vazgeç')}
 async function delTxtRows(kid){for(const f of [q=>q.eq('dosya_url',''),q=>q.is('dosya_url',null)]){const{error}=await f(sb.from('sesli_bolumler').delete().eq('kitap_id',kid));if(error)throw error}}
 const bookOf=el=>S.books.find(x=>x.id===el.dataset.id);
@@ -692,12 +693,13 @@ const A={
   rnav:el=>{const b=S.books.find(x=>x.id===RD.id),d=+el.dataset.d;let i=RD.i+d;while(b.bolumler[i]&&!S.txt.has(b.bolumler[i].id))i+=d;if(b.bolumler[i]){saveRd();openReader(RD.id,i)}else toast(d>0?'Son bölüm':'İlk bölüm')},
   rplay:()=>{const id=RD.id,i=RD.i;saveRd();$('#reader').hidden=true;document.body.style.overflow='';playB(id,i,true).then(()=>{if(P.id===id)openPlayer()})},
   matchGo:async el=>{const{kid,E,off}=S.pend,b=S.books.find(x=>x.id===kid),n=Math.min(b.bolumler.length,E.chapters.length-off);if(n<=0){toast('Eşleşecek bölüm yok');return}
+    const ex=$('#mExtra')&&$('#mExtra').checked?E.chapters.slice(off+n):[];
     closeSheet();
     try{for(let i=0;i<n;i+=5){S.busy=`Metinler eşleştiriliyor ${Math.min(i+5,n)}/${n}`;render();
       const rs=await Promise.all(b.bolumler.slice(i,i+5).map((c,k)=>sb.from('sesli_bolumler').update({metin:E.chapters[i+k+off].metin}).eq('id',c.id)));
       const er=rs.find(r=>r.error);if(er)throw er.error}
       toast(n+' bölümün metni eklendi')}catch(e){fail(e)}
-    S.busy='';await loadBooks();render()},
+    S.busy='';await loadBooks();render();if(ex.length)await addChapters(kid,ex)},
   wipeTxt:async el=>{const b=bookOf(el),ids=b.bolumler.filter(c=>!c.dosya_url).map(c=>c.id),n=b.bolumler.filter(c=>S.txt.has(c.id)&&c.dosya_url).length;
     if(!ids.length&&!n){toast('Silinecek EPUB içeriği yok');return}
     if(!confirm(`${ids.length} metin bölümü silinecek, sesli bölümlerdeki ${n} metin temizlenecek. Sesler kalır. Onaylıyor musun?`))return;
