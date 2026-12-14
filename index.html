@@ -379,6 +379,16 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .txt{max-height:34vh;overflow:auto;font:16px/1.85 var(--serif);text-align:left;color:var(--ink2)}
 .txt span.cur{background:var(--ac-soft);color:var(--ac);border-radius:4px}
 .txt.big{max-height:none}
+.chw{display:flex;align-items:center;border-top:1px solid var(--line)}.chw .ch{border-top:0;flex:1;min-width:0}
+.rdb{flex:none;width:40px;height:40px;border-radius:10px;background:var(--fill);font-size:18px;margin-left:6px}
+#reader{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column}#reader[hidden]{display:none}
+.rtop{display:flex;align-items:center;gap:8px;padding:calc(10px + var(--st)) 14px 10px;border-bottom:1px solid var(--line)}
+.rtop b{flex:1;min-width:0;text-align:center;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtop button{height:36px;min-width:40px;padding:0 10px;border-radius:9px;background:var(--fill);font-weight:600;font-size:14px}
+.rbody{flex:1;overflow:auto;padding:22px 22px 40px;max-width:680px;margin:0 auto;width:100%;font:19px/1.85 var(--serif);color:var(--ink);-webkit-overflow-scrolling:touch}
+.rbody p{margin:0 0 1.1em;overflow-wrap:anywhere}
+.rnav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px calc(8px + var(--sb));border-top:1px solid var(--line)}
+.rnav button{height:38px;padding:0 14px;border-radius:10px;background:var(--fill);font-weight:600;font-size:14px}.rnav span{color:var(--mu);font-size:13px}
 .brand{display:flex;align-items:center;gap:10px;font:italic 800 29px/1 'Fraunces',Georgia,'Times New Roman',serif;letter-spacing:-.02em}
 .brand img{width:40px;height:40px;border-radius:12px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.22)}
 .brand b{color:var(--ac);font-weight:600}
@@ -390,6 +400,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <button class="mini" id="mini" hidden data-act="openPlayer"><span id="miniCv"></span><span class="bd"><b id="miniT"></b><span id="miniS"></span></span><span class="pp" id="miniBtn" data-act="toggle"></span><span class="pg" id="miniPg"></span></button>
 <nav class="tabs" id="tabs"></nav>
 <div class="sw" id="sw" hidden><div class="bk" data-act="close"></div><div class="sheet" id="sheet"></div></div>
+<div id="reader" hidden><div class="rtop"><button data-act="rclose">Kapat</button><b id="rT"></b><button id="rPlay" data-act="rplay" aria-label="Dinle">🎧</button><button data-act="rfont" data-d="-1">A−</button><button data-act="rfont" data-d="1">A+</button></div><div class="rbody" id="rB"></div><div class="rnav"><button data-act="rnav" data-d="-1">‹ Önceki</button><span id="rN"></span><button data-act="rnav" data-d="1">Sonraki ›</button></div></div>
 <div class="toast" id="toast"></div>
 <audio id="audio" preload="metadata" playsinline></audio>
 <input type="file" id="audioFiles" accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.wav" multiple hidden>
@@ -434,7 +445,7 @@ const gun=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().sl
 const safeName=n=>n.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/[^A-Za-z0-9._-]+/g,'_').slice(-80);
 let tT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2600)};
 const fail=e=>{console.error(e);toast((e&&e.message)||'İşlem yapılamadı')};
-const S={me:null,profile:null,books:[],prog:{},fav:new Set(),days:{},q:'',loaded:false,edit:false,busy:'',sheet:null,addTo:null};
+const S={me:null,profile:null,books:[],prog:{},fav:new Set(),days:{},q:'',loaded:false,edit:false,busy:'',sheet:null,addTo:null,txt:new Set(),pend:null};
 const isAdmin=()=>!!(S.me&&S.me.email&&S.me.email.toLowerCase()===AYAR.ADMIN);
 function cover(b,w){const src=safeUrl(b.kapak),t=b.baslik||'',a=b.yazar||'';
   return `<div class="cv" style="width:${w}px;height:${Math.round(w*1.5)}px;font-size:${Math.max(9,Math.round(w/7))}px"><div class="ph" style="background:${PAL[hsh(t+a)%PAL.length]}"><b>${esc(t)}</b><i>${esc(a)}</i></div>${src?`<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">`:''}</div>`}
@@ -447,7 +458,8 @@ const LOAD='<div class="loading"><span class="spin"></span> Yükleniyor</div>';
 async function loadBooks(){
   const{data,error}=await sb.from('sesli_kitaplar').select('*, bolumler:sesli_bolumler(id,sira,baslik,sure,dosya_url)').order('created_at',{ascending:false});
   if(error)fail(error);
-  S.books=(data||[]).map(b=>({...b,bolumler:(b.bolumler||[]).sort((x,y)=>x.sira-y.sira)}));S.loaded=true}
+  S.books=(data||[]).map(b=>({...b,bolumler:(b.bolumler||[]).sort((x,y)=>x.sira-y.sira)}));try{const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).limit(5000);S.txt=new Set((r.data||[]).map(x=>x.id))}catch(e){}
+  S.loaded=true}
 async function loadMine(){
   try{S.prog=JSON.parse(localStorage.getItem('sn.prog')||'{}')}catch(e){S.prog={}}
   S.fav=new Set();S.days={};if(!S.me)return;const id=S.me.id;
@@ -495,6 +507,9 @@ function vLib(){
   const fav=S.books.filter(b=>S.fav.has(b.id)),done=S.books.filter(b=>S.prog[b.id]&&S.prog[b.id].bitti);
   return `<h2 class="sec">Favorilerim <small>${fav.length}</small></h2>${fav.length?`<div class="list">${fav.map(lrow).join('')}</div>`:'<p class="muted small">Kitap sayfasındaki kalple favorilere ekle.</p>'}
   <h2 class="sec">Bitirdiklerim <small>${done.length}</small></h2>${done.length?`<div class="list">${done.map(lrow).join('')}</div>`:'<p class="muted small">Henüz bitirdiğin kitap yok.</p>'}`}
+function chRow(b,i,p){const c=b.bolumler[i],id=b.id,ttl=esc(c.baslik||'Bölüm '+(i+1));
+  if(!c.dosya_url)return `<button class="ch" data-act="read" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span><small>📖 metin</small></button>`;
+  return `<div class="chw"><button class="ch ${p&&p.bolum===i&&!p.bitti?'on':''}" data-act="playCh" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span><small>🎧 ${c.sure?fmtT(c.sure):''}</small></button>${S.txt.has(c.id)?`<button class="rdb" data-act="read" data-id="${id}" data-i="${i}" aria-label="Metni oku">📖</button>`:''}</div>`}
 function vBook(id){
   if(!S.loaded)return LOAD;const b=S.books.find(x=>x.id===id);if(!b)return '<div class="empty">Kitap bulunamadı.</div>';
   const p=S.prog[id],tot=b.bolumler.reduce((s,c)=>s+(c.sure||0),0),adm=isAdmin(),devam=p&&!p.bitti&&(p.saniye>5||p.bolum);
@@ -502,10 +517,10 @@ function vBook(id){
   const seg=`<div class="seg">${[['bol','Bölümler'],['hak','Hakkında'],...(adm?[['yon','Yönet']]:[])].map(([k,n])=>`<button class="${tab===k?'on':''}" data-act="btab" data-k="${k}">${n}</button>`).join('')}</div>`;
   const rows=b.bolumler.map((c,i)=>S.edit&&adm
     ?`<div class="chx"><span class="n">${i+1}</span><span class="bt">${esc(c.baslik||'Bölüm '+(i+1))}<small>${c.dosya_url?'ses':'metin'}</small></span><button class="ib del" data-act="chDel" data-id="${id}" data-c="${c.id}" aria-label="Sil">🗑</button></div>`
-    :`<button class="ch ${p&&p.bolum===i&&!p.bitti?'on':''}" data-act="playCh" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${esc(c.baslik||'Bölüm '+(i+1))}</span><small>${c.sure?fmtT(c.sure):c.dosya_url?'':'metin'}</small></button>`).join('');
+    :chRow(b,i,p)).join('');
   const bol=`<div class="group ${S.busy?'busy':''}"><div class="gh row" style="justify-content:space-between;padding-right:12px"><span>${b.bolumler.length} bölüm</span>${adm&&b.bolumler.length?`<button class="btn sm ${S.edit?'pri':''}" style="height:30px" data-act="chEdit">${S.edit?'Bitti':'Sil / Düzenle'}</button>`:''}</div><div class="gb" style="padding-top:4px">${rows||'<div class="small muted">Bölüm yok.</div>'}</div></div>`;
   const hak=`<div class="group"><div class="gh">Hakkında</div><div class="gb"><div class="desc">${esc(b.aciklama||'Açıklama yok.')}</div><div class="small muted" style="margin-top:10px">${[b.tur,b.seslendiren?'Seslendiren: '+b.seslendiren:'',tot?fmtDur(tot)+' ses':''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`;
-  const yon=`<div class="group"><div class="gh">Bölüm ekle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="txtForm" data-id="${id}">Metin bölümü</button><button class="btn sm" data-act="pickAudio" data-id="${id}">Ses dosyaları</button><button class="btn sm" data-act="pickEpub" data-id="${id}">EPUB'den toplu</button></div></div><div class="group"><div class="gh">Kitap</div><div class="gb"><button class="btn sm red" data-act="delBook" data-id="${id}">Kitabı sil</button></div></div>`;
+  const yon=`<div class="group"><div class="gh">Bölüm ekle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="txtForm" data-id="${id}">Metin bölümü</button><button class="btn sm" data-act="pickAudio" data-id="${id}">Ses dosyaları</button><button class="btn sm" data-act="pickEpub" data-id="${id}">EPUB metni eşleştir</button></div></div><div class="group"><div class="gh">Kitap</div><div class="gb"><button class="btn sm red" data-act="delBook" data-id="${id}">Kitabı sil</button></div></div>`;
   return `<div class="dh">${cover(b,150)}<h2>${esc(b.baslik)}</h2><div class="au">${esc(b.yazar||'')}</div><div class="small muted" style="margin-top:4px">${b.bolumler.length} bölüm${tot?' · '+fmtDur(tot):''}</div></div>
   <div class="row" style="margin:16px 0 14px;gap:8px"><button class="btn pri" style="flex:1" data-act="playB" data-id="${id}">${I.play.replace('<svg','<svg width="18" height="18"')} ${devam?'Devam et · Bölüm '+(p.bolum+1):'Dinle'}</button><button class="btn" data-act="fav" data-id="${id}" aria-label="Favori">${S.fav.has(id)?I.heart:I.heartO}</button></div>
   ${seg}${S.busy?`<div class="loading"><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?bol:tab==='hak'?hak:yon}`}
@@ -586,22 +601,22 @@ const frac=()=>P.mode==='a'?(au.duration?au.currentTime/au.duration:0):(P.chunks
 function splitText(t){const out=[];t.split(/\n+/).forEach(p=>{(p.match(/[^.!?…]+[.!?…]*["”']?\s*/g)||[]).forEach(s=>{s=s.trim();while(s.length>180){let k=s.lastIndexOf(' ',180);if(k<50)k=180;out.push(s.slice(0,k));s=s.slice(k).trim()}if(s)out.push(s)})});return out}
 function stopAll(){au.pause();speechSynthesis.cancel();P.playing=false}
 function persist(){if(!P.id)return;saveProg(P.id,P.ch,P.mode==='a'?(au.currentTime||0):P.ci,false);flush()}
+const audIdx=(b,from,d=1)=>{for(let i=from;i>=0&&i<b.bolumler.length;i+=d)if(b.bolumler[i].dosya_url)return i;return -1};
 async function playB(id,ch,fromStart){
-  const b=S.books.find(x=>x.id===id);if(!b||!b.bolumler.length){toast('Bu kitapta bölüm yok');return}
-  const p=S.prog[id];if(ch==null)ch=p&&!p.bitti?Math.min(p.bolum,b.bolumler.length-1):0;
-  persist();stopAll();P.id=id;P.ch=ch;const c=b.bolumler[ch];
+  const b=S.books.find(x=>x.id===id);if(!b)return;
+  const p=S.prog[id];if(ch==null)ch=p&&!p.bitti?p.bolum:0;
+  ch=audIdx(b,Math.min(ch,b.bolumler.length-1),1);if(ch<0)ch=audIdx(b,b.bolumler.length-1,-1);
+  if(ch<0){toast('Bu kitapta sesli bölüm yok');return}
+  persist();stopAll();P.id=id;P.ch=ch;P.mode='a';const c=b.bolumler[ch];
   const st=fromStart?0:(p&&!p.bitti&&p.bolum===ch?p.saniye:0);
-  const{data}=await sb.from('sesli_bolumler').select('metin').eq('id',c.id).single();P.text=(data&&data.metin)||'';P.chunks=splitText(P.text);
-  if(c.dosya_url){P.mode='a';au.src=c.dosya_url;au.onloadedmetadata=()=>{if(st&&st<au.duration-3)au.currentTime=st};au.playbackRate=P.rate;au.play().catch(()=>toast('Oynatmak için tekrar dokun'))}
-  else if(P.chunks.length){P.mode='t';P.ci=Math.min(st,P.chunks.length-1)||0;P.playing=true;speak()}
-  else{toast('Bu bölümün sesi ve metni yok');return}
+  au.src=c.dosya_url;au.onloadedmetadata=()=>{if(st&&st<au.duration-3)au.currentTime=st};au.playbackRate=P.rate;au.play().catch(()=>toast('Oynatmak için tekrar dokun'));
   mediaMeta(b,c);updateMini();if(S.sheet==='player')openPlayer();else refreshPlayer()}
 function speak(){speechSynthesis.cancel();if(!P.playing)return;if(P.ci>=P.chunks.length){ended();return}
   const u=new SpeechSynthesisUtterance(P.chunks[P.ci]);u.lang='tr-TR';u.rate=P.rate;const v=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('tr'));if(v)u.voice=v;
   const my=P.ci;u.onend=()=>{if(P.playing&&my===P.ci){P.ci++;speak()}};speechSynthesis.speak(u);hl();updateMini();refreshPlayer()}
 function hl(){const el=$('#plTxt');if(!el)return;el.querySelectorAll('.cur').forEach(x=>x.classList.remove('cur'));const s=el.querySelector(`[data-i="${P.ci}"]`);if(s){s.classList.add('cur');el.scrollTop=s.offsetTop-el.clientHeight/3}}
-function ended(){const b=S.books.find(x=>x.id===P.id);if(!b)return;P.playing=false;
-  if(P.ch<b.bolumler.length-1)playB(b.id,P.ch+1,true);else{saveProg(b.id,0,0,true);toast('Kitabı bitirdin');updateMini();refreshPlayer()}}
+function ended(){const b=S.books.find(x=>x.id===P.id);if(!b)return;const n=audIdx(b,P.ch+1,1);
+  if(n>=0)playB(b.id,n,true);else{saveProg(b.id,0,0,true);toast('Kitabı bitirdin');updateMini();refreshPlayer()}}
 au.addEventListener('ended',ended);
 au.addEventListener('pause',()=>{if(P.mode==='a'){persist();updateMini();refreshPlayer()}});
 au.addEventListener('play',()=>{updateMini();refreshPlayer()});
@@ -610,7 +625,7 @@ function toggle(){if(!P.id)return;
   else{if(P.playing){P.playing=false;speechSynthesis.cancel();persist()}else{P.playing=true;speak()}updateMini();refreshPlayer()}}
 function skip(s){if(P.mode==='a'){if(au.duration)au.currentTime=Math.max(0,Math.min(au.duration-.5,au.currentTime+s))}else{P.ci=Math.max(0,Math.min(P.chunks.length-1,P.ci+(s>0?3:-3)));if(P.playing)speak();else{hl();refreshPlayer()}}}
 function mediaMeta(b,c){try{if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:c.baslik||b.baslik,artist:b.yazar||'',album:b.baslik,artwork:safeUrl(b.kapak)?[{src:safeUrl(b.kapak),sizes:'480x720'}]:[]});
-  const h={play:toggle,pause:toggle,seekbackward:()=>skip(-15),seekforward:()=>skip(30),nexttrack:()=>P.ch<b.bolumler.length-1&&playB(b.id,P.ch+1,true),previoustrack:()=>P.ch>0&&playB(b.id,P.ch-1,true)};
+  const h={play:toggle,pause:toggle,seekbackward:()=>skip(-15),seekforward:()=>skip(30),nexttrack:()=>{const n=audIdx(b,P.ch+1,1);if(n>=0)playB(b.id,n,true)},previoustrack:()=>{const n=audIdx(b,P.ch-1,-1);if(n>=0)playB(b.id,n,true)}};
   for(const k in h)navigator.mediaSession.setActionHandler(k,h[k])}catch(e){}}
 let acc=0,tk=0;
 function flush(){if(!S.me||!acc)return;acc=0;const g=gun();sb.from('sn_gunluk').upsert({user_id:S.me.id,gun:g,saniye:S.days[g]||0}).then(()=>{})}
@@ -624,8 +639,8 @@ function openPlayer(){const b=S.books.find(x=>x.id===P.id);if(!b)return;
   <input type="range" id="plSeek" min="0" max="1000" value="0" style="margin-top:18px" data-inp="seek"><div class="times"><span id="plC">0:00</span><span id="plR"></span></div>
   <div class="ctl"><button class="skp" data-act="skip" data-s="-15">${I.rew}<em>15</em></button><button class="big" data-act="toggle" id="plBtn"></button><button class="skp" data-act="skip" data-s="30">${I.ffw}<em>30</em></button></div>
   <div class="row" style="justify-content:center;gap:8px"><button class="chip2" data-act="rate" id="plRate">${P.rate}×</button><button class="chip2" data-act="sleep" id="plSleep">Uyku</button></div>
-  ${P.chunks.length?`<div class="group" style="text-align:left"><div class="gh">Metin</div><div class="gb"><div class="txt" id="plTxt">${P.chunks.map((t,i)=>`<span data-i="${i}">${esc(t)} </span>`).join('')}</div></div></div>`:''}
-  <div style="text-align:left;margin-top:14px">${b.bolumler.map((c,i)=>`<button class="ch ${i===P.ch?'on':''}" data-act="playCh" data-id="${b.id}" data-i="${i}"><span class="n">${i+1}</span><span>${esc(c.baslik||'Bölüm '+(i+1))}</span><small>${c.sure?fmtT(c.sure):''}</small></button>`).join('')}</div></div>`,'player','Şimdi çalıyor','Küçült');refreshPlayer();hl()}
+  ${S.txt.has(b.bolumler[P.ch]&&b.bolumler[P.ch].id)?`<div class="row" style="justify-content:center;margin-top:14px"><button class="btn sm" data-act="read" data-id="${b.id}" data-i="${P.ch}">📖 Metni tam ekran oku</button></div>`:''}
+  <div style="text-align:left;margin-top:14px">${b.bolumler.map((c,i)=>!c.dosya_url?'':`<button class="ch ${i===P.ch?'on':''}" data-act="playCh" data-id="${b.id}" data-i="${i}"><span class="n">${i+1}</span><span>${esc(c.baslik||'Bölüm '+(i+1))}</span><small>${c.sure?fmtT(c.sure):''}</small></button>`).join('')}</div></div>`,'player','Şimdi çalıyor','Küçült');refreshPlayer();hl()}
 function refreshPlayer(light){if(S.sheet!=='player')return;const b=S.books.find(x=>x.id===P.id);if(!b)return;const s=$('#plSeek');
   if(s&&document.activeElement!==s)s.value=frac()*1000;
   $('#plC').textContent=P.mode==='a'?fmtT(au.currentTime):`%${Math.round(frac()*100)}`;$('#plR').textContent=P.mode==='a'?'-'+fmtT((au.duration||0)-au.currentTime):'tarayıcı sesi';
@@ -633,6 +648,22 @@ function refreshPlayer(light){if(S.sheet!=='player')return;const b=S.books.find(
   $('#plSleep').textContent=P.sleepAt?`Uyku · ${Math.max(1,Math.round((P.sleepAt-Date.now())/60000))} dk`:'Uyku'}
 
 /* ---------- olaylar ---------- */
+let RD={id:null,i:0},FS=+localStorage.getItem('sn.fs')||19;
+function saveRd(){const b=S.books.find(x=>x.id===RD.id),c=b&&b.bolumler[RD.i];if(c)try{localStorage.setItem('sn.rd.'+c.id,$('#rB').scrollTop)}catch(e){}}
+async function openReader(id,i){const b=S.books.find(x=>x.id===id),c=b&&b.bolumler[i];if(!c)return;RD={id,i};
+  $('#reader').hidden=false;document.body.style.overflow='hidden';$('#rT').textContent=c.baslik||'Bölüm '+(i+1);$('#rPlay').hidden=!c.dosya_url;$('#rN').textContent=`${i+1} / ${b.bolumler.length}`;
+  const B=$('#rB');B.style.fontSize=FS+'px';B.innerHTML='<div class="loading"><span class="spin"></span></div>';
+  const{data}=await sb.from('sesli_bolumler').select('metin').eq('id',c.id).single();if(RD.i!==i||RD.id!==id)return;
+  const m=(data&&data.metin)||'';B.innerHTML=m?m.split(/\n{2,}/).map(x=>`<p>${esc(x)}</p>`).join(''):'<p class="muted">Bu bölümün metni yok.</p>';
+  B.scrollTop=+localStorage.getItem('sn.rd.'+c.id)||0}
+function matchPrev(off){off=Math.max(0,+off||0);const{kid,E}=S.pend,b=S.books.find(x=>x.id===kid),n=Math.min(b.bolumler.length,E.chapters.length-off);S.pend.off=off;
+  if(n<=0)return '<p class="small" style="color:var(--red)">Bu başlangıçla eşleşecek bölüm kalmıyor.</p>';
+  const ks=[...Array(Math.min(n,4)).keys()];if(n>5)ks.push(n-1);
+  return `<p class="small"><b>${n}</b> bölümün metni eşleşecek${E.chapters.length-off>n?`, EPUB'deki son ${E.chapters.length-off-n} bölüm eklenmeyecek`:''}${b.bolumler.length>n?`, kitaptaki son ${b.bolumler.length-n} bölüm metinsiz kalacak`:''}.</p>`+ks.map(k=>`<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><b>${k+1}.</b> ${esc(b.bolumler[k].baslik||'')}<br><span class="muted">← ${esc(E.chapters[k+off].baslik)}</span></div>`).join('')}
+function matchSheet(){const b=S.books.find(x=>x.id===S.pend.kid);
+  sheet(`<p class="small muted">Kitapta <b>${b.bolumler.length}</b> bölüm, EPUB'de <b>${S.pend.E.chapters.length}</b> bölüm var. EPUB bölümleri sırayla sesli bölümlere yazılır. EPUB başında önsöz gibi fazladan sayfalar varsa kaç tanesini atlayacağını gir.</p>
+  <label class="f">EPUB'in başından atlanacak bölüm sayısı</label><input class="inp" type="number" min="0" value="0" data-inp="moff" inputmode="numeric"><div id="mPrev" style="margin-top:12px">${matchPrev(0)}</div>
+  <button class="btn pri full" style="margin-top:18px" data-act="matchGo">Eşleştir ve kaydet</button>`,'match','EPUB eşleştir','Vazgeç')}
 const bookOf=el=>S.books.find(x=>x.id===el.dataset.id);
 const A={
   open:el=>go('#/kitap/'+el.dataset.id),
@@ -642,8 +673,8 @@ const A={
   logout:async()=>{persist();await sb.auth.signOut();location.hash='#/ana';location.reload()},
   newBook:()=>bookForm(),
   saveBook:el=>saveBook(el),
-  playB:el=>{if(P.id===el.dataset.id&&isPlaying()){openPlayer();return}playB(el.dataset.id).then(()=>openPlayer())},
-  playCh:el=>{playB(el.dataset.id,+el.dataset.i,true).then(()=>{if(S.sheet!=='player')openPlayer()})},
+  playB:el=>{if(P.id===el.dataset.id&&isPlaying()){openPlayer();return}playB(el.dataset.id).then(()=>{if(P.id===el.dataset.id)openPlayer()})},
+  playCh:el=>{playB(el.dataset.id,+el.dataset.i,true).then(()=>{if(P.id===el.dataset.id&&S.sheet!=='player')openPlayer()})},
   openPlayer:()=>openPlayer(),toggle:()=>toggle(),
   skip:el=>skip(+el.dataset.s),
   rate:el=>{const r=[1,1.25,1.5,1.75,2,0.8];P.rate=r[(r.indexOf(P.rate)+1)%r.length];au.playbackRate=P.rate;localStorage.setItem('sn.rate',P.rate);el.textContent=P.rate+'×';if(P.mode==='t'&&P.playing)speak()},
@@ -654,6 +685,18 @@ const A={
     else{S.fav.add(id);sb.from('sn_favori').insert({user_id:S.me.id,kitap_id:id}).then(()=>{})}render()},
   btab:el=>{S.btab=el.dataset.k;S.edit=false;render()},
   htab:el=>{S.htab=el.dataset.k;render()},
+  read:el=>openReader(el.dataset.id,+el.dataset.i),
+  rclose:()=>{saveRd();$('#reader').hidden=true;document.body.style.overflow=S.sheet?'hidden':''},
+  rfont:el=>{FS=Math.max(14,Math.min(32,FS+(+el.dataset.d)*2));localStorage.setItem('sn.fs',FS);$('#rB').style.fontSize=FS+'px'},
+  rnav:el=>{const b=S.books.find(x=>x.id===RD.id),d=+el.dataset.d;let i=RD.i+d;while(b.bolumler[i]&&!S.txt.has(b.bolumler[i].id))i+=d;if(b.bolumler[i]){saveRd();openReader(RD.id,i)}else toast(d>0?'Son bölüm':'İlk bölüm')},
+  rplay:()=>{const id=RD.id,i=RD.i;saveRd();$('#reader').hidden=true;document.body.style.overflow='';playB(id,i,true).then(()=>{if(P.id===id)openPlayer()})},
+  matchGo:async el=>{const{kid,E,off}=S.pend,b=S.books.find(x=>x.id===kid),n=Math.min(b.bolumler.length,E.chapters.length-off);if(n<=0){toast('Eşleşecek bölüm yok');return}
+    closeSheet();
+    try{for(let i=0;i<n;i+=5){S.busy=`Metinler eşleştiriliyor ${Math.min(i+5,n)}/${n}`;render();
+      const rs=await Promise.all(b.bolumler.slice(i,i+5).map((c,k)=>sb.from('sesli_bolumler').update({metin:E.chapters[i+k+off].metin}).eq('id',c.id)));
+      const er=rs.find(r=>r.error);if(er)throw er.error}
+      toast(n+' bölümün metni eklendi')}catch(e){fail(e)}
+    S.busy='';await loadBooks();render()},
   chEdit:()=>{S.edit=!S.edit;render()},
   chDel:async el=>{if(!confirm('Bölüm silinsin mi?'))return;const c=el.dataset.c;
     try{await removeFiles(sb.from('sesli_bolumler').select('dosya_yolu').eq('id',c));const{error}=await sb.from('sesli_bolumler').delete().eq('id',c);if(error)throw error;await loadBooks();render()}catch(e){fail(e)}},
@@ -674,6 +717,7 @@ const A={
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&A[el.dataset.act])A[el.dataset.act](el,e)});
 document.addEventListener('input',e=>{const k=e.target.dataset.inp;
+  if(k==='moff')$('#mPrev').innerHTML=matchPrev(e.target.value);
   if(k==='q'){S.q=e.target.value;$('#items').innerHTML=items()}
   if(k==='seek'){const v=e.target.value/1000;if(P.mode==='a'){if(au.duration)au.currentTime=v*au.duration}else{P.ci=Math.min(P.chunks.length-1,Math.floor(v*P.chunks.length));if(P.playing)speak();else hl()}}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='mailForm')return;e.preventDefault();const m=$('#mailIn').value.trim();if(!m)return;
@@ -681,7 +725,11 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='mailForm')return;
 $('#audioFiles').addEventListener('change',e=>{const fs=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,'tr',{numeric:true}));e.target.value='';
   if(fs.length)addChapters(S.addTo,fs.map(f=>({baslik:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' '),file:f})))});
 $('#epubFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  S.busy='EPUB okunuyor…';render();try{const E=await epubParse(f);if(!E.chapters.length){S.busy='';render();toast('EPUB içinde bölüm bulunamadı');return}await addChapters(S.addTo,E.chapters)}catch(x){S.busy='';render();fail(x)}});
+  const b=S.books.find(x=>x.id===S.addTo);S.busy='EPUB okunuyor…';render();
+  try{const E=await epubParse(f);S.busy='';render();
+    if(!E.chapters.length){toast('EPUB içinde bölüm bulunamadı');return}
+    if(!b.bolumler.length){await addChapters(b.id,E.chapters);return}
+    S.pend={kid:b.id,E,off:0};matchSheet()}catch(x){S.busy='';render();fail(x)}});
 $('#tabs').innerHTML=[['ana','Dinle',I.head],['kitaplik','Kitaplığım',I.lib],['profil','Profil',I.user]].map(([k,t,i])=>`<button data-t="${k}" onclick="go('#/${k}')">${i}<span>${t}</span></button>`).join('');
 (async function start(){
   render();await loadBooks();
