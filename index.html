@@ -664,6 +664,7 @@ function matchSheet(){const b=S.books.find(x=>x.id===S.pend.kid);
   sheet(`<p class="small muted">Kitapta <b>${b.bolumler.length}</b> bölüm, EPUB'de <b>${S.pend.E.chapters.length}</b> bölüm var. EPUB bölümleri sırayla sesli bölümlere yazılır. EPUB başında önsöz gibi fazladan sayfalar varsa kaç tanesini atlayacağını gir.</p>
   <label class="f">EPUB'in başından atlanacak bölüm sayısı</label><input class="inp" type="number" min="0" value="0" data-inp="moff" inputmode="numeric"><div id="mPrev" style="margin-top:12px">${matchPrev(0)}</div>
   <button class="btn pri full" style="margin-top:18px" data-act="matchGo">Eşleştir ve kaydet</button>`,'match','EPUB eşleştir','Vazgeç')}
+async function delTxtRows(kid){for(const f of [q=>q.eq('dosya_url',''),q=>q.is('dosya_url',null)]){const{error}=await f(sb.from('sesli_bolumler').delete().eq('kitap_id',kid));if(error)throw error}}
 const bookOf=el=>S.books.find(x=>x.id===el.dataset.id);
 const A={
   open:el=>go('#/kitap/'+el.dataset.id),
@@ -700,13 +701,13 @@ const A={
   wipeTxt:async el=>{const b=bookOf(el),ids=b.bolumler.filter(c=>!c.dosya_url).map(c=>c.id),n=b.bolumler.filter(c=>S.txt.has(c.id)&&c.dosya_url).length;
     if(!ids.length&&!n){toast('Silinecek EPUB içeriği yok');return}
     if(!confirm(`${ids.length} metin bölümü silinecek, sesli bölümlerdeki ${n} metin temizlenecek. Sesler kalır. Onaylıyor musun?`))return;
-    try{if(ids.length){const r=await sb.from('sesli_bolumler').delete().in('id',ids);if(r.error)throw r.error}
+    try{if(ids.length)await delTxtRows(b.id)
       const r2=await sb.from('sesli_bolumler').update({metin:null}).eq('kitap_id',b.id);if(r2.error)throw r2.error;toast('EPUB içeriği silindi')}catch(e){fail(e)}
     await loadBooks();render()},
   delTxtCh:async el=>{const b=bookOf(el),ids=b.bolumler.filter(c=>!c.dosya_url).map(c=>c.id);
     if(!ids.length){toast('Sadece metni olan bölüm yok');return}
     if(!confirm(ids.length+' metin bölümü silinsin mi? Sesli bölümlere dokunulmaz.'))return;
-    try{const{error}=await sb.from('sesli_bolumler').delete().in('id',ids);if(error)throw error;toast(ids.length+' bölüm silindi')}catch(e){fail(e)}
+    try{await delTxtRows(b.id);toast(ids.length+' bölüm silindi')}catch(e){fail(e)}
     await loadBooks();render()},
   clrTxt:async el=>{const b=bookOf(el),n=b.bolumler.filter(c=>S.txt.has(c.id)).length;
     if(!n){toast('Silinecek metin yok');return}
