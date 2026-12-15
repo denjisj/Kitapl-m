@@ -438,6 +438,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .tpadd{display:flex;gap:8px;margin-top:10px}.tpadd .inp{flex:1}.tpadd .btn{height:auto}
 .tgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .tg{height:28px;padding:0 11px;border-radius:99px;background:var(--fill);font-size:12.5px;font-weight:600;color:var(--ink2);display:inline-flex;align-items:center}
+.rtags{display:flex;gap:6px;margin-top:5px}.rtag{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:99px;background:var(--fill);font-size:11.5px;font-weight:600;color:var(--ink2)}.rtag svg{width:12px;height:12px}
+.avatar.gst{background:var(--bub-soft);color:var(--bub)}.avatar.gst svg{width:20px;height:20px}
 .kv{max-width:680px;margin:0 auto;padding-bottom:20px}
 .kv .lead{font:16px/1.65 var(--read);color:var(--ink2);margin:6px 0 18px}
 .kv h3{margin:26px 0 8px;font:600 18px/1.3 var(--serif)}
@@ -481,7 +483,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
-const AYAR={URL:"https://pnnukgjkthoiqbutxsuu.supabase.co",KEY:"sb_publishable_aM1geHHmhjKoHpFOOs9Z1Q_MVOAV7MT",ADMIN:"erenats13@gmail.com",SORUMLU:"SesliNovel",ILETISIM:"",KVKK_TARIH:"15 Aralık 2026"};
+const AYAR={URL:"https://pnnukgjkthoiqbutxsuu.supabase.co",KEY:"sb_publishable_aM1geHHmhjKoHpFOOs9Z1Q_MVOAV7MT",ADMIN:"erenats13@gmail.com",SORUMLU:"SesliNovel",ILETISIM:"",KVKK_TARIH:"16 Aralık 2026"};
 const BUCKET='sesli-kitaplar';
 const I={
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5A1.5 1.5 0 014.5 4H9a3 3 0 013 3v13a2.5 2.5 0 00-2.5-2.5H4.5A1.5 1.5 0 013 16z"/><path d="M21 5.5A1.5 1.5 0 0019.5 4H15a3 3 0 00-3 3v13a2.5 2.5 0 012.5-2.5h5A1.5 1.5 0 0021 16z"/></svg>',
@@ -556,8 +558,17 @@ async function loadMine(){
   (a.data||[]).forEach(r=>S.prog[r.kitap_id]={bolum:r.bolum,saniye:r.saniye,bitti:r.bitti,t:+new Date(r.updated_at)});
   S.fav=new Set((f.data||[]).map(r=>r.kitap_id));try{const o=await sb.from('sn_okur').select('kitap_id').eq('user_id',id);S.myRd=new Set((o.data||[]).map(x=>x.kitap_id))}catch(e){}(d.data||[]).forEach(r=>{S.days[r.gun]=r.saniye||0;S.rd[r.gun]=r.okuma||0});
   const er=f.error||d.error;if(er){S.dbErr=er.message;console.error(er)}}
-function markReader(kid){if(!S.me||!kid)return;const yeni=!S.myRd.has(kid);if(yeni){S.myRd.add(kid);S.okSay[kid]=(S.okSay[kid]||0)+1}
-  sb.from('sn_okur').upsert({kitap_id:kid,user_id:S.me.id,son:new Date().toISOString()}).then(r=>{if(r.error){console.error(r.error);if(yeni){S.myRd.delete(kid);S.okSay[kid]=Math.max(0,(S.okSay[kid]||1)-1)}}})}
+function misafirId(){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}
+  if(!/^[a-z0-9-]{8,64}$/.test(m)){m=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));try{localStorage.setItem('sn.mid',m)}catch(e){}}return m}
+function cihaz(){const u=navigator.userAgent||'';const os=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac OS X/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Diğer';
+  const br=/EdgA?\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung':/OPR\//.test(u)?'Opera':/CriOS|Chrome\//.test(u)?'Chrome':/FxiOS|Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Tarayıcı';return os+' · '+br}
+const GRD=new Set((()=>{try{return JSON.parse(localStorage.getItem('sn.mrd')||'[]')}catch(e){return[]}})());
+function markReader(kid,tur){if(!kid)return;const d=tur==='d',o=tur==='o';
+  if(S.me){const yeni=!S.myRd.has(kid);if(yeni){S.myRd.add(kid);S.okSay[kid]=(S.okSay[kid]||0)+1}
+    const row={kitap_id:kid,user_id:S.me.id,son:new Date().toISOString()};if(d)row.dinledi=true;if(o)row.okudu=true;
+    sb.from('sn_okur').upsert(row).then(r=>{if(r.error){console.error(r.error);if(yeni){S.myRd.delete(kid);S.okSay[kid]=Math.max(0,(S.okSay[kid]||1)-1)}}});return}
+  if(!GRD.has(kid)){GRD.add(kid);S.okSay[kid]=(S.okSay[kid]||0)+1;try{localStorage.setItem('sn.mrd',JSON.stringify([...GRD]))}catch(e){}}
+  sb.rpc('sn_misafir_okudu',{k:kid,m:misafirId(),c:cihaz(),d,o}).then(r=>{if(r.error)console.error(r.error)})}
 let setT;function saveSet(){try{localStorage.setItem('sn.oku',JSON.stringify(S.oku))}catch(e){}if(!S.me)return;clearTimeout(setT);
   setT=setTimeout(()=>{sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{rs:RS,theme:localStorage.getItem('sn.theme')||'',goal:+localStorage.getItem('sn.goal')||30,rate:P.rate,oku:S.oku,acm:localStorage.getItem('sn.acm')==='1'},updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.error(r.error)})},900)}
 async function loadSet(){if(!S.me)return;const{data}=await sb.from('sn_ayar').select('ayar').eq('user_id',S.me.id).maybeSingle();const a=data&&data.ayar;if(!a)return;
@@ -572,7 +583,8 @@ async function ensureProfile(u){const m=u.user_metadata||{};let{data}=await sb.f
   S.profile=data||{id:u.id,ad:u.email};
   if(data&&!data.kullanici_adi){const base=(((u.email||'').split('@')[0]||'okur').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9_.]/g,'')||'okur').slice(0,14).padEnd(3,'0');
     for(let k=0;k<5;k++){const c=k?base+Math.floor(1000+Math.random()*9000):base;const r=await sb.from('profiller').update({kullanici_adi:c}).eq('id',u.id);if(!r.error){S.profile.kullanici_adi=c;break}}}}
-async function onUser(u){S.me=u||null;S.profile=null;if(u)try{await ensureProfile(u)}catch(e){}await loadMine();await loadSet();render()}
+async function onUser(u){S.me=u||null;S.profile=null;if(u)try{await ensureProfile(u)}catch(e){}
+  if(u){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}if(m){const r=await sb.rpc('sn_misafir_birlestir',{m});if(!r.error){GRD.clear();try{localStorage.removeItem('sn.mrd')}catch(e){}}}}await loadMine();await loadSet();render()}
 function saveProg(id,bolum,saniye,bitti){S.prog[id]={bolum,saniye:Math.floor(saniye),bitti:!!bitti,t:Date.now()};
   try{localStorage.setItem('sn.prog',JSON.stringify(S.prog))}catch(e){}
   if(S.me)sb.from('dinleme').upsert({user_id:S.me.id,kitap_id:id,bolum,saniye:Math.floor(saniye),bitti:!!bitti,updated_at:new Date().toISOString()}).then(()=>{})}
@@ -639,6 +651,15 @@ function vBook(id){
   ${seg}${S.busy?`<div class="loading"><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?bol:tab==='hak'?hak:yon}`}
 const DN=['Pz','Pt','Sa','Ça','Pe','Cu','Ct'];
 const dayRows=n=>{const d=new Date(),o=[];for(let i=0;i<n;i++){o.push({d:new Date(d),s:dtot(gun(d)),a:S.days[gun(d)]||0,o:S.rd[gun(d)]||0});d.setDate(d.getDate()-1)}return o};
+function drawReaders(){const D=S.rdData;if(!D)return;const tab=S.rdTab||'hep';
+  const all=[...D.uy,...D.mi].sort((a,b)=>new Date(b.son)-new Date(a.son)),L=tab==='uye'?D.uy:tab==='mis'?D.mi:all;
+  const tags=x=>`${x.dinledi?`<span class="rtag">${I.head}Dinledi</span>`:''}${x.okudu?`<span class="rtag">${I.book}Okudu</span>`:''}`;
+  const row=x=>{if(x.k==='u'){const q=PROFS[x.user_id]||{};return `<div class="rdr">${av(q,40)}<div class="bd"><b>${esc(q.ad||'Okur')}${q.kullanici_adi?` <span class="muted" style="font-weight:500;font-size:13px">@${esc(q.kullanici_adi)}</span>`:''}</b><small>Üye · son ${ago(x.son)} · ilk ${new Date(x.ilk).toLocaleDateString('tr-TR')}</small><div class="rtags">${tags(x)}</div></div></div>`}
+    return `<div class="rdr"><span class="avatar gst" style="width:40px;height:40px">${I.user}</span><div class="bd"><b>Misafir <span class="muted" style="font-weight:500;font-size:13px">#${esc(x.misafir_id.replace(/-/g,'').slice(0,6).toUpperCase())}</span></b><small>${esc(x.cihaz||'Bilinmeyen cihaz')} · son ${ago(x.son)} · ilk ${new Date(x.ilk).toLocaleDateString('tr-TR')}</small><div class="rtags">${tags(x)}</div></div></div>`};
+  sheet(`<p class="small muted" style="margin-top:0">${esc(D.b.baslik)} · toplam <b>${all.length}</b> okur. Bu listeyi yalnızca sen görürsün.</p>
+   <div class="seg">${[['hep','Tümü · '+all.length],['uye','Üyeler · '+D.uy.length],['mis','Misafirler · '+D.mi.length]].map(([k,n])=>`<button class="${tab===k?'on':''}" data-act="rdTab" data-k="${k}">${n}</button>`).join('')}</div>`
+   +(D.gErr?`<p class="small" style="color:var(--red)">Misafirler okunamadı: ${esc(D.gErr)}. Kurulum SQL'ini çalıştır.</p>`:'')
+   +(L.length?L.map(row).join(''):'<p class="muted small" style="text-align:center;padding:20px 0">Bu listede kimse yok.</p>'),'stat','Okurlar')}
 function vKvkk(){const c=esc(AYAR.ILETISIM),s=esc(AYAR.SORUMLU);
   return `<article class="kv"><h2 class="sec" style="margin-top:8px">KVKK Aydınlatma Metni</h2>
   <p class="lead">${s} olarak kişisel verilerini 6698 sayılı Kişisel Verilerin Korunması Kanunu'na ("KVKK") uygun şekilde işliyoruz. Bu metin hangi verileri, neden ve nasıl işlediğimizi anlatır.</p>
@@ -649,7 +670,8 @@ function vKvkk(){const c=esc(AYAR.ILETISIM),s=esc(AYAR.SORUMLU);
   <li><b>Kullanım:</b> dinleme ve okuma ilerlemen, günlük dinleme ve okuma süresi, günlük hedefin, favorilerin, okuduğun kitaplar.</li>
   <li><b>Paylaşımların:</b> yorumların, yanıtların, beğenilerin ve bölüm tepkilerin.</li>
   <li><b>Tercihler:</b> tema, okuma ayarları, oynatma hızı.</li>
-  <li><b>Teknik:</b> oturum bilgisi ve tarayıcında saklanan ayarlar.</li></ul>
+  <li><b>Teknik:</b> oturum bilgisi ve tarayıcında saklanan ayarlar.</li>
+  <li><b>Misafir kullanım:</b> giriş yapmadan dinlediğinde ya da okuduğunda tarayıcında rastgele bir misafir kimliği oluşturulur; hangi kitabı dinlediğin veya okuduğun, ilk ve son ziyaret zamanı ve cihaz türü (örneğin iPhone · Safari) kaydedilir. Bu kayıt seni tanımlamaz. Giriş yaparsan bu kayıtlar hesabına aktarılır ve misafir kaydı silinir.</li></ul>
   <h3>3. Hangi amaçlarla işliyoruz</h3><ul>
   <li>Hesabını oluşturmak ve giriş yapmanı sağlamak,</li>
   <li>Kaldığın yeri, favorilerini ve ayarlarını tüm cihazlarında senkron tutmak,</li>
@@ -659,7 +681,7 @@ function vKvkk(){const c=esc(AYAR.ILETISIM),s=esc(AYAR.SORUMLU);
   <li>Kötüye kullanımı önlemek ve hizmetin güvenliğini sağlamak.</li></ul>
   <h3>4. Hukuki sebepler</h3><p>Verilerin KVKK madde 5/2-c (bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması: hesabın ve sunduğumuz özellikler) ve madde 5/2-f (temel hak ve özgürlüklerine zarar vermemek kaydıyla meşru menfaatimiz: güvenlik, istatistik, hizmetin geliştirilmesi) hukuki sebeplerine dayanılarak işlenir.</p>
   <h3>5. Toplama yöntemi</h3><p>Veriler; Google ile ya da e-posta bağlantısıyla giriş yaptığında, profilini düzenlediğinde ve siteyi kullandığında elektronik ortamda, otomatik yollarla toplanır.</p>
-  <h3>6. Kimlerle paylaşıyoruz</h3><p>Verilerin satılmaz ve reklam amacıyla paylaşılmaz. Hizmeti sunabilmek için yalnızca altyapı sağlayıcılarımıza aktarılır: Supabase (veri tabanı ve giriş), Vercel (sitenin barındırılması) ve Google ile giriş seçersen Google. Bu sağlayıcıların sunucuları yurt dışında bulunabilir; aktarım KVKK madde 9'a uygun şekilde yapılır. Görünen adın, kullanıcı adın, profil fotoğrafın ve yorumların diğer kullanıcılara açıktır. Bir kitabı kimlerin okuduğunu yalnızca site yöneticisi görür; diğer kullanıcılar yalnızca okur sayısını görür.</p>
+  <h3>6. Kimlerle paylaşıyoruz</h3><p>Verilerin satılmaz ve reklam amacıyla paylaşılmaz. Hizmeti sunabilmek için yalnızca altyapı sağlayıcılarımıza aktarılır: Supabase (veri tabanı ve giriş), Vercel (sitenin barındırılması) ve Google ile giriş seçersen Google. Bu sağlayıcıların sunucuları yurt dışında bulunabilir; aktarım KVKK madde 9'a uygun şekilde yapılır. Görünen adın, kullanıcı adın, profil fotoğrafın ve yorumların diğer kullanıcılara açıktır. Bir kitabı kimlerin okuduğunu (üyeler ve misafirler) yalnızca site yöneticisi görür; diğer kullanıcılar yalnızca okur sayısını görür.</p>
   <h3>7. Saklama süresi</h3><p>Verilerin hesabın açık kaldığı sürece saklanır. Hesabını sildiğinde verilerin kalıcı olarak silinir. Profil sayfandaki "Hesabımı ve verilerimi sil" seçeneğini kullanabilirsin.</p>
   <h3>8. Çerezler ve tarayıcı depolama</h3><p>Sitede reklam ya da takip çerezi kullanılmaz. Yalnızca girişini açık tutmak ve ayarlarını (tema, okuma ayarları, kaldığın yer) hatırlamak için tarayıcı depolaması kullanılır. Yazı tipleri Google Fonts üzerinden yüklenir.</p>
   <h3>9. Hakların (KVKK madde 11)</h3><ul>
@@ -764,7 +786,7 @@ async function playB(id,ch,fromStart){
   const p=S.prog[id];if(ch==null)ch=p&&!p.bitti?p.bolum:0;
   ch=audIdx(b,Math.min(ch,b.bolumler.length-1),1);if(ch<0)ch=audIdx(b,b.bolumler.length-1,-1);
   if(ch<0){toast('Bu kitapta sesli bölüm yok');return}
-  persist();stopAll();markReader(id);P.id=id;P.ch=ch;P.mode='a';const c=b.bolumler[ch];
+  persist();stopAll();markReader(id,'d');P.id=id;P.ch=ch;P.mode='a';const c=b.bolumler[ch];
   const st=fromStart?0:(p&&!p.bitti&&p.bolum===ch?p.saniye:0);
   au.src=c.dosya_url;au.onloadedmetadata=()=>{if(st&&st<au.duration-3)au.currentTime=st};au.playbackRate=P.rate;au.play().catch(()=>toast('Oynatmak için tekrar dokun'));
   mediaMeta(b,c);updateMini();if(S.sheet==='player')openPlayer();else refreshPlayer()}
@@ -851,7 +873,7 @@ function drawReader(){const B=$('#rB'),c=curCh();if(!c)return;const y=B.scrollTo
   B.innerHTML=`<h1>${esc(c.baslik||'Bölüm '+(i+1))}</h1>`+(RD.paras.length?RD.paras.map((x,k)=>`<p data-pi="${k}" class="${RP===k&&!$('#rCm').hidden?'sel':''}">${esc(x)}${RS.pc&&cnt[k]?`<span class="pb">${I.msg} ${cnt[k]}</span>`:''}</p>`).join(''):'<p class="muted">Bu bölümün metni yok.</p>')
    +`<div class="rcmsec"><div class="rxrow" data-b="${c.id}">${rxHtml(c.id)}</div><h3>Bölüm yorumları · <span id="cmN-c">${chN}</span></h3>${cmIn('c')}<div id="cmL-c">${cmList(ch,all,'c')}</div></div><div class="rend"><button data-act="rnav" data-d="-1">‹ Önceki</button><button class="pri" data-act="rnav" data-d="1">Sonraki bölüm ›</button></div>`;
   B.scrollTop=y}
-async function openReader(id,i){const b=S.books.find(x=>x.id===id),c=b&&b.bolumler[i];if(!c)return;RD={id,i,ready:false,paras:[]};RP=-1;S.rep=null;markReader(id);
+async function openReader(id,i){const b=S.books.find(x=>x.id===id),c=b&&b.bolumler[i];if(!c)return;RD={id,i,ready:false,paras:[]};RP=-1;S.rep=null;markReader(id,'o');
   const r=$('#reader');r.hidden=false;r.classList.remove('rhide');$('#rSet').hidden=true;$('#rList').hidden=true;$('#rCm').hidden=true;document.body.style.overflow='hidden';
   $('#rT').textContent=b.baslik;$('#rPlay').hidden=!c.dosya_url;applyRs();
   const B=$('#rB');B.innerHTML='<div class="loading"><span class="spin"></span></div>';
@@ -898,7 +920,7 @@ const A={
     if(!row.baslik){toast('Kitap adı boş olamaz');return}el.disabled=true;
     try{const cf=$('#e_cover').files[0];if(cf)row.kapak=await upload(`${id}/kapak-${Date.now().toString(36)}`,cf);const{error}=await sb.from('sesli_kitaplar').update(row).eq('id',id);if(error)throw error;await loadBooks();closeSheet();render();toast('Kaydedildi')}catch(e){fail(e);el.disabled=false}},
   dbtest:async()=>{if(!isAdmin())return;sheet('<div class="loading"><span class="spin"></span> Kontrol ediliyor…</div>','stat','Bağlantı kontrolü');
-    const T=[['sesli_kitaplar','id'],['sesli_bolumler','id,metin'],['dinleme','user_id'],['profiller','id'],['sn_favori','kitap_id'],['sn_gunluk','user_id,okuma'],['sn_ayar','user_id'],['sn_yorum','id,parag,ust_id'],['sn_tepki','tur'],['sn_yorum_begeni','yorum_id'],['sn_okur','kitap_id']],rows=[];
+    const T=[['sesli_kitaplar','id'],['sesli_bolumler','id,metin'],['dinleme','user_id'],['profiller','id'],['sn_favori','kitap_id'],['sn_gunluk','user_id,okuma'],['sn_ayar','user_id'],['sn_yorum','id,parag,ust_id'],['sn_tepki','tur'],['sn_yorum_begeni','yorum_id'],['sn_okur','kitap_id,dinledi,okudu'],['sn_misafir','misafir_id']],rows=[];
     for(const[tb,c] of T){const{error}=await sb.from(tb).select(c).limit(1);rows.push(`<div class="lrow"><span class="bd">${error?'❌':'✅'} ${tb}</span><span class="small" style="text-align:right;max-width:58%;color:${error?'var(--red)':'var(--mu)'}">${error?esc(error.message):'tamam'}</span></div>`)}
     if(S.me){const e2=(await sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{test:1,oku:S.oku},updated_at:new Date().toISOString()})).error;rows.push(`<div class="lrow"><span class="bd">${e2?'❌':'✅'} yazma izni</span><span class="small" style="text-align:right;max-width:58%;color:${e2?'var(--red)':'var(--mu)'}">${e2?esc(e2.message):'tamam'}</span></div>`)}
     sheet(rows.join('')+'<p class="small muted" style="margin-top:12px">❌ görünen satırlar için SQL dosyasını yeniden çalıştır ve mesajı bana yaz.</p>','stat','Bağlantı kontrolü')},
@@ -917,7 +939,7 @@ const A={
   htab:el=>{S.htab=el.dataset.k;render()},
   read:el=>openReader(el.dataset.id,+el.dataset.i),
   readB:el=>{const b=bookOf(el);let i=S.oku[b.id]?S.oku[b.id].i:-1;if(!b.bolumler[i]||!S.txt.has(b.bolumler[i].id))i=b.bolumler.findIndex(c=>S.txt.has(c.id));if(i>=0)openReader(b.id,i);else toast('Bu kitapta metin yok')},
-  rclose:()=>{saveRd();flush();$('#reader').hidden=true;$('#rCm').hidden=true;document.body.style.overflow=S.sheet?'hidden':''},
+  rclose:()=>{saveRd();flush();$('#reader').hidden=true;$('#rCm').hidden=true;document.body.style.overflow=S.sheet?'hidden':'';if(R().n==='kitap'&&!S.sheet)render()},
   rsetT:()=>{$('#rSet').hidden=!$('#rSet').hidden;$('#rList').hidden=true},
   rs:el=>{const k=el.dataset.k,v=el.dataset.v;RS[k]=(k==='lh'||k==='pc')?+v:v;localStorage.setItem('sn.rs',JSON.stringify(RS));applyRs();if(k==='pc'){if(!RS.pc)$('#rCm').hidden=true;drawReader()}saveSet()},
   rcmX:()=>{$('#rCm').hidden=true;document.querySelectorAll('#rB p.sel').forEach(x=>x.classList.remove('sel'))},
@@ -941,10 +963,12 @@ const A={
     l.mine=!had;l.n=Math.max(0,l.n+(had?-1:1));const up=()=>document.querySelectorAll(`.lk[data-id="${id}"]`).forEach(b=>b.outerHTML=likeBtn(id));up();
     const{error}=await(had?sb.from('sn_yorum_begeni').delete().eq('yorum_id',id).eq('user_id',S.me.id):sb.from('sn_yorum_begeni').insert({yorum_id:id,bolum_id:bid,user_id:S.me.id}));
     if(error){l.mine=had;l.n=Math.max(0,l.n+(had?1:-1));up();fail(error)}},
-  readers:async el=>{if(!isAdmin())return;const id=el.dataset.id,b=bookOf(el);sheet('<div class="loading"><span class="spin"></span> Yükleniyor</div>','stat','Okurlar');
-    const{data,error}=await sb.from('sn_okur').select('user_id,ilk,son').eq('kitap_id',id).order('son',{ascending:false}).limit(2000);if(error){fail(error);closeSheet();return}
-    const ids=(data||[]).map(x=>x.user_id).filter(u=>!PROFS[u]);for(let i=0;i<ids.length;i+=40){const r=await sb.from('profiller').select('id,ad,avatar,kullanici_adi').in('id',ids.slice(i,i+40));(r.data||[]).forEach(q=>PROFS[q.id]=q)}
-    const L=data||[];sheet(`<p class="small muted" style="margin-top:0">${esc(b.baslik)} · <b>${L.length}</b> okur. Bu listeyi yalnızca sen görürsün.</p>`+(L.length?L.map(x=>{const q=PROFS[x.user_id]||{};return `<div class="rdr">${av(q,40)}<div class="bd"><b>${esc(q.ad||'Okur')}</b><small>${q.kullanici_adi?'@'+esc(q.kullanici_adi)+' · ':''}son ${ago(x.son)} · ilk ${new Date(x.ilk).toLocaleDateString('tr-TR')}</small></div></div>`}).join(''):'<p class="muted small" style="text-align:center;padding:20px 0">Henüz okur yok.</p>'),'stat','Okurlar')},
+  readers:async el=>{if(!isAdmin())return;const id=el.dataset.id,b=bookOf(el);S.rdTab='hep';sheet('<div class="loading"><span class="spin"></span> Yükleniyor</div>','stat','Okurlar');
+    const[u,g]=await Promise.all([sb.from('sn_okur').select('user_id,ilk,son,dinledi,okudu').eq('kitap_id',id).order('son',{ascending:false}).limit(2000),sb.from('sn_misafir').select('misafir_id,cihaz,ilk,son,dinledi,okudu').eq('kitap_id',id).order('son',{ascending:false}).limit(2000)]);
+    if(u.error){fail(u.error);closeSheet();return}
+    const ids=(u.data||[]).map(x=>x.user_id).filter(v=>!PROFS[v]);for(let i=0;i<ids.length;i+=40){const r=await sb.from('profiller').select('id,ad,avatar,kullanici_adi').in('id',ids.slice(i,i+40));(r.data||[]).forEach(q=>PROFS[q.id]=q)}
+    S.rdData={b,uy:(u.data||[]).map(x=>({...x,k:'u'})),mi:(g.data||[]).map(x=>({...x,k:'g'})),gErr:g.error?g.error.message:''};drawReaders()},
+  rdTab:el=>{S.rdTab=el.dataset.k;drawReaders()},
   rlist:()=>{const b=S.books.find(x=>x.id===RD.id),el=$('#rList');$('#rSet').hidden=true;
     el.innerHTML=`<div class="rlh"><b>Bölümler</b><button data-act="rlistX">Kapat</button></div><div class="rlb">${b.bolumler.map((c,i)=>S.txt.has(c.id)?`<button class="ch ${i===RD.i?'on':''}" data-act="rgo" data-i="${i}"><span class="n">${i+1}</span><span>${esc(c.baslik||'Bölüm '+(i+1))}</span></button>`:'').join('')}</div>`;
     el.hidden=false;const on=el.querySelector('.on');if(on)on.scrollIntoView({block:'center'})},
