@@ -431,6 +431,24 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 }
 
 .dtitle{display:none}
+.tp{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.tp .chip{display:inline-flex;align-items:center;gap:6px}
+.tp .chip.on:before{content:"✓";font-size:12px}
+.tp:empty:before{content:"Henüz tür yok. Aşağıdan ekle.";font-size:13px;color:var(--mu)}
+.tpadd{display:flex;gap:8px;margin-top:10px}.tpadd .inp{flex:1}.tpadd .btn{height:auto}
+.tgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tg{height:28px;padding:0 11px;border-radius:99px;background:var(--fill);font-size:12.5px;font-weight:600;color:var(--ink2);display:inline-flex;align-items:center}
+.kv{max-width:680px;margin:0 auto;padding-bottom:20px}
+.kv .lead{font:16px/1.65 var(--read);color:var(--ink2);margin:6px 0 18px}
+.kv h3{margin:26px 0 8px;font:600 18px/1.3 var(--serif)}
+.kv p,.kv li{font-size:15px;line-height:1.65;color:var(--ink2)}
+.kv ul{margin:6px 0;padding-left:20px}.kv li{margin:4px 0}
+.kv .meta{font-size:12.5px;color:var(--mu);margin-top:28px;padding-top:14px;border-top:1px solid var(--line)}
+.foot a,.legal a{color:var(--mu);text-decoration:underline;text-underline-offset:3px}
+.legal{margin:16px 0 0;font-size:12.5px;line-height:1.5;color:var(--mu);text-align:center}
+.prow{display:flex;align-items:center;gap:12px;width:100%;padding:13px 0;border-top:1px solid var(--line);font-size:15px;font-weight:500;text-align:left}
+.prow:first-child{border-top:0}.prow svg{width:19px;height:19px;color:var(--mu)}.prow span{flex:1}
+.prow.red,.prow.red svg{color:var(--red)}
 @media(min-width:960px){.dtitle{display:inline}.rcm{animation:none}}
 </style>
 </head>
@@ -463,7 +481,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
-const AYAR={URL:"https://pnnukgjkthoiqbutxsuu.supabase.co",KEY:"sb_publishable_aM1geHHmhjKoHpFOOs9Z1Q_MVOAV7MT",ADMIN:"erenats13@gmail.com"};
+const AYAR={URL:"https://pnnukgjkthoiqbutxsuu.supabase.co",KEY:"sb_publishable_aM1geHHmhjKoHpFOOs9Z1Q_MVOAV7MT",ADMIN:"erenats13@gmail.com",SORUMLU:"SesliNovel",ILETISIM:"",KVKK_TARIH:"15 Aralık 2026"};
 const BUCKET='sesli-kitaplar';
 const I={
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5A1.5 1.5 0 014.5 4H9a3 3 0 013 3v13a2.5 2.5 0 00-2.5-2.5H4.5A1.5 1.5 0 013 16z"/><path d="M21 5.5A1.5 1.5 0 0019.5 4H15a3 3 0 00-3 3v13a2.5 2.5 0 012.5-2.5h5A1.5 1.5 0 0021 16z"/></svg>',
@@ -566,30 +584,32 @@ function go(h){closeSheet();if(location.hash===h)render();else location.hash=h}
 addEventListener('hashchange',()=>{closeSheet();render()});
 const needLogin=()=>`<div class="empty">${I.user}<h3>Giriş yap</h3><p>Dinleme geçmişin, favorilerin ve profilin tüm cihazlarında senkron kalır.</p><button class="btn pri" data-act="login">Giriş yap</button></div>`;
 function render(){
-  const r=R(),v=$('#view'),sub=r.n==='kitap';
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(sub?'ana':r.n)));
+  const r=R(),v=$('#view'),sub=r.n==='kitap'||r.n==='kvkk';
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(r.n==='kvkk'?'profil':sub?'ana':r.n)));
   $('#hdr').classList.toggle('sub',sub);$('#hBack').classList.toggle('hide',!sub);
-  if(r.n==='ana'||!{kitaplik:1,profil:1}[r.n]&&!sub)$('#ttl').innerHTML=BRAND+'<span class="dtitle">Dinle</span>';else $('#ttl').textContent={kitaplik:'Kitaplığım',profil:'Profil'}[r.n]||'';
+  if(r.n==='ana'||!{kitaplik:1,profil:1}[r.n]&&!sub)$('#ttl').innerHTML=BRAND+'<span class="dtitle">Dinle</span>';else $('#ttl').textContent={kitaplik:'Kitaplığım',profil:'Profil',kvkk:'KVKK ve gizlilik'}[r.n]||'';
   $('#hAct').innerHTML=r.n==='ana'&&isAdmin()?I.plus:'';
-  try{v.innerHTML=sub?vBook(r.a):r.n==='kitaplik'?vLib():r.n==='profil'?vProf():vHome()}catch(e){console.error(e);v.innerHTML=`<div class="empty"><h3>Bir hata oluştu</h3><p>${esc(e.message)}</p></div>`}
+  try{v.innerHTML=r.n==='kvkk'?vKvkk():sub?vBook(r.a):r.n==='kitaplik'?vLib():r.n==='profil'?vProf():vHome()}catch(e){console.error(e);v.innerHTML=`<div class="empty"><h3>Bir hata oluştu</h3><p>${esc(e.message)}</p></div>`}
   if(sub){const b=S.books.find(x=>x.id===r.a);if(b)$('#ttl').textContent=b.baslik}
   updateMini()}
 const lbar=b=>{const p=S.prog[b.id];return p&&!p.bitti&&b.bolumler.length?`<div class="bar"><i style="width:${Math.round(p.bolum/b.bolumler.length*100)}%"></i></div>`:''};
 const lcard=b=>`<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div><div class="m"><span>${b.bolumler.length} bölüm</span>${S.okSay[b.id]?`<span>${I.eye}${S.okSay[b.id]}</span>`:''}</div></button>`;
 const lrow=b=>`<button class="li" data-act="open" data-id="${b.id}">${cover(b,48)}<div class="bd"><div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${lbar(b)}</div>${I.chev}</button>`;
+const turs=b=>(b&&b.tur||'').split(',').map(s=>s.trim()).filter(Boolean);
+const allTurs=()=>[...new Set(S.books.flatMap(turs))].sort((a,b)=>a.localeCompare(b,'tr'));
 const contList=()=>S.books.filter(b=>{const p=S.prog[b.id];return p&&!p.bitti&&(p.saniye>5||p.bolum>0)}).sort((a,b)=>S.prog[b.id].t-S.prog[a.id].t);
 function items(){const q=S.q.toLocaleLowerCase('tr').trim();
-  const L=S.books.filter(b=>(!S.tur||b.tur===S.tur)&&(!q||(b.baslik+' '+(b.yazar||'')).toLocaleLowerCase('tr').includes(q)));
+  const L=S.books.filter(b=>(!S.tur||turs(b).includes(S.tur))&&(!q||(b.baslik+' '+(b.yazar||'')).toLocaleLowerCase('tr').includes(q)));
   if(S.htab==='dev'){const c=contList();return c.length?`<div class="list">${c.map(lrow).join('')}</div>`:'<p class="muted small" style="text-align:center;padding:30px 0">Yarım bıraktığın kitap yok.</p>'}
   return L.length?`<div class="grid">${L.map(lcard).join('')}</div>`:'<p class="muted small" style="text-align:center;padding:30px 0">Kitap bulunamadı.</p>'}
 function vHome(){
   if(!S.loaded)return LOAD;
   if(!S.books.length)return `<div class="empty">${I.head}<h3>Henüz kitap yok</h3><p>${isAdmin()?'Sağ üstteki + ile ilk kitabı ekle.':'Yakında burada olacak.'}</p></div>`;
-  const d=S.htab==='dev',turs=[...new Set(S.books.map(b=>b.tur).filter(Boolean))],h=contList()[0],pr=h&&S.prog[h.id];
+  const d=S.htab==='dev',tl=allTurs(),h=contList()[0],pr=h&&S.prog[h.id];
   const hero=h&&!S.q&&!d?`<button class="hero" data-act="open" data-id="${h.id}" style="--c:${PAL[hsh((h.baslik||'')+(h.yazar||''))%PAL.length]}">${cover(h,70)}<span class="hb"><small>Kaldığın yer</small><b>${esc(h.baslik)}</b><em>${esc((h.bolumler[pr.bolum]||{}).baslik||'Bölüm '+(pr.bolum+1))}</em><i class="hbar"><u style="width:${Math.round(pr.bolum/Math.max(1,h.bolumler.length)*100)}%"></u></i></span><span class="hp" data-act="playB" data-id="${h.id}">${I.play}</span></button>`:'';
   return hero+`<div class="seg"><button class="${d?'':'on'}" data-act="htab" data-k="hepsi">Tümü · ${S.books.length}</button><button class="${d?'on':''}" data-act="htab" data-k="dev">Devam et · ${contList().length}</button></div>`
-   +(turs.length?`<div class="filters">${['',...turs].map(x=>`<button class="${(S.tur||'')===x?'on':''}" data-act="tur" data-k="${esc(x)}">${x?esc(x):'Hepsi'}</button>`).join('')}</div>`:'')
-   +`<div class="search">${I.search}<input data-inp="q" placeholder="Kitap veya yazar ara" value="${esc(S.q)}"></div><div id="items">${items()}</div><div class="foot">© ${new Date().getFullYear()} SesliNovel · Dinle, oku, devam et.</div>`}
+   +(tl.length?`<div class="filters">${['',...tl].map(x=>`<button class="${(S.tur||'')===x?'on':''}" data-act="tur" data-k="${esc(x)}">${x?esc(x):'Hepsi'}</button>`).join('')}</div>`:'')
+   +`<div class="search">${I.search}<input data-inp="q" placeholder="Kitap veya yazar ara" value="${esc(S.q)}"></div><div id="items">${items()}</div><div class="foot">© ${new Date().getFullYear()} SesliNovel · <a href="#/kvkk">KVKK Aydınlatma Metni</a></div>`}
 const libCard=b=>{const p=S.prog[b.id],o=S.oku[b.id];return `<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}${S.fav.has(b.id)?'<span class="fb">❤</span>':''}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${lbar(b)}<div class="m">${p&&p.bitti?'<span>✓ Bitti</span>':p?`<span>${I.head}${p.bolum+1}</span>`:''}${o?`<span>${I.book}${o.i+1}</span>`:''}</div></button>`};
 function vLib(){
   if(!S.me)return needLogin();const tab=S.ltab||'fav';
@@ -612,13 +632,45 @@ function vBook(id){
     ?`<div class="chx"><span class="n">${i+1}</span><span class="bt">${esc(c.baslik||'Bölüm '+(i+1))}<small>${c.dosya_url?'ses':'metin'}</small></span><button class="ib del" data-act="chDel" data-id="${id}" data-c="${c.id}" aria-label="Sil">${I.trash}</button></div>`
     :chRow(b,i,p)).join('');
   const bol=`<div class="group ${S.busy?'busy':''}"><div class="gh row" style="justify-content:space-between;padding-right:12px"><span>${b.bolumler.length} bölüm</span>${adm&&b.bolumler.length?`<button class="btn sm ${S.edit?'pri':''}" style="height:30px" data-act="chEdit">${S.edit?'Bitti':'Sil / Düzenle'}</button>`:''}</div><div class="gb" style="padding-top:4px">${rows||'<div class="small muted">Bölüm yok.</div>'}</div></div>`;
-  const hak=`<div class="group"><div class="gh">Hakkında</div><div class="gb"><div class="desc">${esc(b.aciklama||'Açıklama yok.')}</div><div class="small muted" style="margin-top:10px">${[b.tur,b.seslendiren?'Seslendiren: '+b.seslendiren:'',tot?fmtDur(tot)+' ses':''].filter(Boolean).map(esc).join(' · ')}</div>${adm?`<button class="btn sm" style="margin-top:14px" data-act="editBook" data-id="${id}">Hakkında kısmını düzenle</button>`:''}</div></div>`;
+  const hak=`<div class="group"><div class="gh">Hakkında</div><div class="gb"><div class="desc">${esc(b.aciklama||'Açıklama yok.')}</div>${turs(b).length?`<div class="tgs">${turs(b).map(x=>`<span class="tg">${esc(x)}</span>`).join('')}</div>`:''}<div class="small muted" style="margin-top:10px">${[b.seslendiren?'Seslendiren: '+b.seslendiren:'',tot?fmtDur(tot)+' ses':''].filter(Boolean).map(esc).join(' · ')}</div>${adm?`<button class="btn sm" style="margin-top:14px" data-act="editBook" data-id="${id}">Hakkında kısmını düzenle</button>`:''}</div></div>`;
   const yon=`<div class="group"><div class="gh">Bölüm ekle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="txtForm" data-id="${id}">Metin bölümü</button><button class="btn sm" data-act="pickAudio" data-id="${id}">Ses dosyaları</button><button class="btn sm" data-act="pickEpub" data-id="${id}">EPUB metni eşleştir</button></div></div><div class="group"><div class="gh">EPUB / metin temizle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm red" style="width:100%" data-act="wipeTxt" data-id="${id}">EPUB'den gelen her şeyi sil</button><button class="btn sm red" data-act="delTxtCh" data-id="${id}">Sadece metni olan bölümleri sil</button><button class="btn sm red" data-act="clrTxt" data-id="${id}">Bölümlerdeki metinleri temizle</button></div><div class="gb small muted" style="padding-top:0">İlki, EPUB'den ayrı bölüm olarak gelenleri siler. İkincisi, sesli bölümlere eşleşen metinleri siler; sesler kalır.</div></div><div class="group"><div class="gh">Kitap</div><div class="gb row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="editBook" data-id="${id}">Bilgileri düzenle</button><button class="btn sm red" data-act="delBook" data-id="${id}">Kitabı sil</button></div></div>`;
   return `<div class="bgrad" style="--c:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}"><div class="dh">${cover(b,150)}<div><h2>${esc(b.baslik)}</h2><div class="au">${esc(b.yazar||'')}</div><div class="stats">${adm?`<button class="stat" data-act="readers" data-id="${id}" title="Okurları gör">${I.users}${S.okSay[id]||0} okur</button>`:`<span class="stat">${I.users}${S.okSay[id]||0} okur</span>`}<span class="stat">${I.list}${b.bolumler.length} bölüm</span>${tot?`<span class="stat">${I.clock}${fmtDur(tot)}</span>`:''}</div></div></div></div>
   <div class="row" style="margin:16px 0 14px;gap:8px"><button class="btn pri" style="flex:1" data-act="playB" data-id="${id}">${I.play.replace('<svg','<svg width="18" height="18"')} ${devam?'Devam et · Bölüm '+(p.bolum+1):'Dinle'}</button><button class="btn" data-act="fav" data-id="${id}" aria-label="Favori">${S.fav.has(id)?I.heart:I.heartO}</button>${b.bolumler.some(c=>S.txt.has(c.id))?`<button class="btn" data-act="readB" data-id="${id}" aria-label="Oku">${I.book}</button>`:''}</div>
   ${seg}${S.busy?`<div class="loading"><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?bol:tab==='hak'?hak:yon}`}
 const DN=['Pz','Pt','Sa','Ça','Pe','Cu','Ct'];
 const dayRows=n=>{const d=new Date(),o=[];for(let i=0;i<n;i++){o.push({d:new Date(d),s:dtot(gun(d)),a:S.days[gun(d)]||0,o:S.rd[gun(d)]||0});d.setDate(d.getDate()-1)}return o};
+function vKvkk(){const c=esc(AYAR.ILETISIM),s=esc(AYAR.SORUMLU);
+  return `<article class="kv"><h2 class="sec" style="margin-top:8px">KVKK Aydınlatma Metni</h2>
+  <p class="lead">${s} olarak kişisel verilerini 6698 sayılı Kişisel Verilerin Korunması Kanunu'na ("KVKK") uygun şekilde işliyoruz. Bu metin hangi verileri, neden ve nasıl işlediğimizi anlatır.</p>
+  <h3>1. Veri sorumlusu</h3><p>Veri sorumlusu ${s}'dir.${c?` Her türlü soru ve başvuru için: <a href="mailto:${c}">${c}</a>`:''}</p>
+  <h3>2. İşlediğimiz veriler</h3><ul>
+  <li><b>Kimlik ve profil:</b> görünen ad, kullanıcı adı, profil fotoğrafı, hakkında yazısı.</li>
+  <li><b>İletişim:</b> e-posta adresi (giriş için).</li>
+  <li><b>Kullanım:</b> dinleme ve okuma ilerlemen, günlük dinleme ve okuma süresi, günlük hedefin, favorilerin, okuduğun kitaplar.</li>
+  <li><b>Paylaşımların:</b> yorumların, yanıtların, beğenilerin ve bölüm tepkilerin.</li>
+  <li><b>Tercihler:</b> tema, okuma ayarları, oynatma hızı.</li>
+  <li><b>Teknik:</b> oturum bilgisi ve tarayıcında saklanan ayarlar.</li></ul>
+  <h3>3. Hangi amaçlarla işliyoruz</h3><ul>
+  <li>Hesabını oluşturmak ve giriş yapmanı sağlamak,</li>
+  <li>Kaldığın yeri, favorilerini ve ayarlarını tüm cihazlarında senkron tutmak,</li>
+  <li>Yorum, yanıt, beğeni ve tepki özelliklerini sunmak,</li>
+  <li>Seri, hedef ve dinleme istatistiklerini göstermek,</li>
+  <li>Kitapların kaç kişi tarafından okunduğunu göstermek ve hizmeti geliştirmek,</li>
+  <li>Kötüye kullanımı önlemek ve hizmetin güvenliğini sağlamak.</li></ul>
+  <h3>4. Hukuki sebepler</h3><p>Verilerin KVKK madde 5/2-c (bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması: hesabın ve sunduğumuz özellikler) ve madde 5/2-f (temel hak ve özgürlüklerine zarar vermemek kaydıyla meşru menfaatimiz: güvenlik, istatistik, hizmetin geliştirilmesi) hukuki sebeplerine dayanılarak işlenir.</p>
+  <h3>5. Toplama yöntemi</h3><p>Veriler; Google ile ya da e-posta bağlantısıyla giriş yaptığında, profilini düzenlediğinde ve siteyi kullandığında elektronik ortamda, otomatik yollarla toplanır.</p>
+  <h3>6. Kimlerle paylaşıyoruz</h3><p>Verilerin satılmaz ve reklam amacıyla paylaşılmaz. Hizmeti sunabilmek için yalnızca altyapı sağlayıcılarımıza aktarılır: Supabase (veri tabanı ve giriş), Vercel (sitenin barındırılması) ve Google ile giriş seçersen Google. Bu sağlayıcıların sunucuları yurt dışında bulunabilir; aktarım KVKK madde 9'a uygun şekilde yapılır. Görünen adın, kullanıcı adın, profil fotoğrafın ve yorumların diğer kullanıcılara açıktır. Bir kitabı kimlerin okuduğunu yalnızca site yöneticisi görür; diğer kullanıcılar yalnızca okur sayısını görür.</p>
+  <h3>7. Saklama süresi</h3><p>Verilerin hesabın açık kaldığı sürece saklanır. Hesabını sildiğinde verilerin kalıcı olarak silinir. Profil sayfandaki "Hesabımı ve verilerimi sil" seçeneğini kullanabilirsin.</p>
+  <h3>8. Çerezler ve tarayıcı depolama</h3><p>Sitede reklam ya da takip çerezi kullanılmaz. Yalnızca girişini açık tutmak ve ayarlarını (tema, okuma ayarları, kaldığın yer) hatırlamak için tarayıcı depolaması kullanılır. Yazı tipleri Google Fonts üzerinden yüklenir.</p>
+  <h3>9. Hakların (KVKK madde 11)</h3><ul>
+  <li>Kişisel verilerinin işlenip işlenmediğini öğrenme,</li><li>İşlenmişse buna ilişkin bilgi talep etme,</li>
+  <li>İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,</li><li>Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,</li>
+  <li>Eksik veya yanlış işlenmişse düzeltilmesini isteme,</li><li>Silinmesini veya yok edilmesini isteme,</li>
+  <li>Düzeltme ve silme işlemlerinin aktarıldığı üçüncü kişilere bildirilmesini isteme,</li>
+  <li>Münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhine bir sonuç çıkmasına itiraz etme,</li>
+  <li>Kanuna aykırı işleme nedeniyle zarara uğrarsan zararın giderilmesini talep etme.</li></ul>
+  <h3>10. Başvuru</h3><p>${c?`Haklarını kullanmak için <a href="mailto:${c}">${c}</a> adresine yazabilirsin. `:''}Verilerinin bir kopyasını almak veya hesabını ve tüm verilerini silmek için Profil sayfasındaki "Gizlilik ve KVKK" bölümünü kullanabilirsin. Başvurular en geç 30 gün içinde ücretsiz olarak sonuçlandırılır.</p>
+  <p class="meta">Son güncelleme: ${esc(AYAR.KVKK_TARIH)}</p></article>`}
 function vProf(){
   if(!S.me)return needLogin();const p=S.profile||{};
   const tot=Object.values(S.days).reduce((a,b)=>a+b,0)+Object.values(S.rd).reduce((a,b)=>a+b,0),today=dtot(gun()),goal=+localStorage.getItem('sn.goal')||30;
@@ -633,7 +685,8 @@ function vProf(){
   <div class="tiles"><button class="tile" data-act="stat" data-k="time"><b>${fmtDur(tot)}</b><span>Toplam dinleme + okuma</span></button><button class="tile" data-act="stat" data-k="week"><b>${fmtDur(wsum)}</b><span>Bu hafta</span></button><button class="tile" data-act="stat" data-k="heard"><b>${mine.length}</b><span>Dinlenen kitap</span></button><button class="tile" data-act="stat" data-k="done"><b>${done}</b><span>Bitirilen</span></button></div>
   <div class="group"><div class="gh">Son 7 gün (dakika)</div><div class="gb"><div class="wk">${wk.map(x=>`<div><em>${x.s?Math.round(x.s/60):''}</em><i style="height:${Math.max(3,x.s/mx*88)}%;${x.s?'':'background:var(--fill)'}"></i><span>${DN[x.d.getDay()]}</span></div>`).join('')}</div></div></div>
   ${hist.length?`<h2 class="sec">Son dinlediklerim</h2><div class="list">${hist.map(lrow).join('')}</div>`:''}
-  <div class="group"><div class="gh">Ayarlar</div><div class="gb"><label class="f" style="margin-top:0">Tema</label><div class="seg" style="margin:4px 0 12px">${[['','Sistem'],['light','Açık'],['dark','Koyu']].map(([v,n])=>`<button class="${th===v?'on':''}" data-act="theme" data-v="${v}">${n}</button>`).join('')}</div><label class="f">Oynatma hızı</label><div class="seg" style="margin:4px 0 0">${[0.75,1,1.25,1.5].map(v=>`<button class="${P.rate===v?'on':''}" data-act="defRate" data-v="${v}">${v}×</button>`).join('')}</div></div></div>${isAdmin()?`<div class="adm">${I.shield} Yönetici</div><div class="group" style="margin-top:8px"><div class="gb"><button class="btn sm full" data-act="dbtest">Veritabanı bağlantısını kontrol et</button></div></div>`:''}`}
+  <div class="group"><div class="gh">Ayarlar</div><div class="gb"><label class="f" style="margin-top:0">Tema</label><div class="seg" style="margin:4px 0 12px">${[['','Sistem'],['light','Açık'],['dark','Koyu']].map(([v,n])=>`<button class="${th===v?'on':''}" data-act="theme" data-v="${v}">${n}</button>`).join('')}</div><label class="f">Oynatma hızı</label><div class="seg" style="margin:4px 0 0">${[0.75,1,1.25,1.5].map(v=>`<button class="${P.rate===v?'on':''}" data-act="defRate" data-v="${v}">${v}×</button>`).join('')}</div></div></div><div class="group"><div class="gh">Gizlilik ve KVKK</div><div class="gb" style="padding-top:4px;padding-bottom:4px"><button class="prow" onclick="go('#/kvkk')">${I.shield}<span>KVKK Aydınlatma Metni</span>${I.chev}</button><button class="prow" data-act="myData">${I.list}<span>Verilerimi indir</span>${I.chev}</button><button class="prow red" data-act="delAcc">${I.trash}<span>Hesabımı ve verilerimi sil</span></button></div></div>
+  ${isAdmin()?`<div class="adm">${I.shield} Yönetici</div><div class="group" style="margin-top:8px"><div class="gb"><button class="btn sm full" data-act="dbtest">Veritabanı bağlantısını kontrol et</button></div></div>`:''}`}
 
 /* ---------- alt sayfa, giriş ---------- */
 function sheet(html,kind,title,right){S.sheet=kind;$('#sheet').innerHTML=`<div class="grab"></div><div class="shd"><button class="x" data-act="close">${right||'Kapat'}</button><h3>${esc(title||'')}</h3><span style="width:44px"></span></div>`+html;$('#sw').hidden=false;document.body.style.overflow='hidden'}
@@ -641,11 +694,15 @@ function closeSheet(){S.sheet=null;$('#sw').hidden=true;document.body.style.over
 function openLogin(){sheet(`<div style="text-align:center;padding:10px 0 6px"><img src="/logo.png" alt="" style="width:84px;height:84px;border-radius:22px;margin:0 auto"><h2 style="font:italic 800 24px 'Fraunces',Georgia,serif;margin:12px 0 4px">SesliNovel'e giriş</h2><p class="muted small">Dinleme geçmişin tüm cihazlarında senkron kalır.</p></div>
   <button class="btn full" style="background:var(--card);border:1px solid var(--line);margin-top:10px" data-act="google">Google ile devam et</button>
   <div class="small muted" style="text-align:center;margin:16px 0 8px">ya da e-posta ile giriş bağlantısı al</div>
-  <form id="mailForm" class="row"><input class="inp" id="mailIn" type="email" placeholder="ornek@mail.com" autocomplete="email"><button class="btn pri">Gönder</button></form>`,'login','')}
+  <form id="mailForm" class="row"><input class="inp" id="mailIn" type="email" placeholder="ornek@mail.com" autocomplete="email"><button class="btn pri">Gönder</button></form><p class="legal">Kişisel verilerinin nasıl işlendiğini <a href="#/kvkk">KVKK Aydınlatma Metni</a>'nde okuyabilirsin.</p>`,'login','')}
+function turPick(px,sel){S.tsel=[...sel];S.tpx=px;return `<input type="hidden" id="${px}_tur" value="${esc(S.tsel.join(', '))}"><div class="tp" id="tp">${tpChips()}</div><div class="tpadd"><input class="inp" id="tpIn" maxlength="30" placeholder="Yeni tür, örn. Fantezi" enterkeyhint="done"><button class="btn sm" data-act="tpAdd" type="button">Ekle</button></div>`}
+function tpChips(){return [...new Set([...allTurs(),...S.tsel])].sort((a,b)=>a.localeCompare(b,'tr')).map(x=>`<button type="button" class="chip ${S.tsel.includes(x)?'on':''}" data-act="tpT" data-k="${esc(x)}">${esc(x)}</button>`).join('')}
+function tpSync(){const h=$('#'+S.tpx+'_tur');if(h)h.value=S.tsel.join(', ');const el=$('#tp');if(el)el.innerHTML=tpChips()}
+function tpAddVal(v){v.split(',').map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean).forEach(s=>{s=s.slice(0,30);s=s.charAt(0).toLocaleUpperCase('tr')+s.slice(1);const ex=[...allTurs(),...S.tsel].find(x=>x.toLocaleLowerCase('tr')===s.toLocaleLowerCase('tr'))||s;if(!S.tsel.includes(ex)){if(S.tsel.length>=8){toast('En fazla 8 tür seçebilirsin');return}S.tsel.push(ex)}});tpSync()}
 function bookForm(){if(!isAdmin())return;
   sheet(`<label class="f">Kitap adı</label><input class="inp" id="a_baslik">
   <div class="g2"><div><label class="f">Yazar</label><input class="inp" id="a_yazar"></div><div><label class="f">Seslendiren</label><input class="inp" id="a_seslendiren"></div></div>
-  <label class="f">Tür</label><input class="inp" id="a_tur"><label class="f">Açıklama</label><textarea class="inp" id="a_aciklama" style="min-height:80px"></textarea>
+  <label class="f">Türler <span class="muted">(birden fazla seçebilirsin)</span></label>${turPick('a',[])}<label class="f">Açıklama</label><textarea class="inp" id="a_aciklama" style="min-height:80px"></textarea>
   <label class="f">Kapak görseli (isteğe bağlı)</label><input class="inp" id="a_cover" type="file" accept="image/*">
   <label class="f">EPUB (isteğe bağlı: ad, yazar, kapak ve tüm bölümler otomatik gelir)</label><input class="inp" id="a_epub" type="file" accept=".epub">
   <button class="btn pri full" style="margin-top:20px" data-act="saveBook">Kitabı oluştur</button>`,'bform','Yeni kitap','Vazgeç')}
@@ -836,7 +893,7 @@ const A={
     const{error}=await(had?sb.from('sn_favori').delete().eq('user_id',S.me.id).eq('kitap_id',id):sb.from('sn_favori').insert({user_id:S.me.id,kitap_id:id}));
     if(error){console.error(error);had?S.fav.add(id):S.fav.delete(id);render();toast('Favori kaydedilemedi. Kurulum SQL\'ini Supabase\'de çalıştırdın mı?')}},
   ltab:el=>{S.ltab=el.dataset.k;render()},goHome:()=>go('#/ana'),
-  editBook:el=>{const b=bookOf(el);S.addTo=b.id;sheet(`<label class="f">Kitap adı</label><input class="inp" id="e_baslik" value="${esc(b.baslik)}"><div class="g2"><div><label class="f">Yazar</label><input class="inp" id="e_yazar" value="${esc(b.yazar||'')}"></div><div><label class="f">Seslendiren</label><input class="inp" id="e_seslendiren" value="${esc(b.seslendiren||'')}"></div></div><label class="f">Tür</label><input class="inp" id="e_tur" value="${esc(b.tur||'')}"><label class="f">Hakkında</label><textarea class="inp" id="e_aciklama" style="min-height:150px">${esc(b.aciklama||'')}</textarea><label class="f">Kapak değiştir (isteğe bağlı)</label><input class="inp" id="e_cover" type="file" accept="image/*"><button class="btn pri full" style="margin-top:20px" data-act="saveEdit">Kaydet</button>`,'eform','Kitabı düzenle','Vazgeç')},
+  editBook:el=>{const b=bookOf(el);S.addTo=b.id;sheet(`<label class="f">Kitap adı</label><input class="inp" id="e_baslik" value="${esc(b.baslik)}"><div class="g2"><div><label class="f">Yazar</label><input class="inp" id="e_yazar" value="${esc(b.yazar||'')}"></div><div><label class="f">Seslendiren</label><input class="inp" id="e_seslendiren" value="${esc(b.seslendiren||'')}"></div></div><label class="f">Türler <span class="muted">(birden fazla seçebilirsin)</span></label>${turPick('e',turs(b))}<label class="f">Hakkında</label><textarea class="inp" id="e_aciklama" style="min-height:150px">${esc(b.aciklama||'')}</textarea><label class="f">Kapak değiştir (isteğe bağlı)</label><input class="inp" id="e_cover" type="file" accept="image/*"><button class="btn pri full" style="margin-top:20px" data-act="saveEdit">Kaydet</button>`,'eform','Kitabı düzenle','Vazgeç')},
   saveEdit:async el=>{const id=S.addTo,g=k=>($('#e_'+k).value||'').trim(),row={baslik:g('baslik'),yazar:g('yazar')||null,seslendiren:g('seslendiren')||null,tur:g('tur')||null,aciklama:g('aciklama')||null};
     if(!row.baslik){toast('Kitap adı boş olamaz');return}el.disabled=true;
     try{const cf=$('#e_cover').files[0];if(cf)row.kapak=await upload(`${id}/kapak-${Date.now().toString(36)}`,cf);const{error}=await sb.from('sesli_kitaplar').update(row).eq('id',id);if(error)throw error;await loadBooks();closeSheet();render();toast('Kaydedildi')}catch(e){fail(e);el.disabled=false}},
@@ -845,6 +902,17 @@ const A={
     for(const[tb,c] of T){const{error}=await sb.from(tb).select(c).limit(1);rows.push(`<div class="lrow"><span class="bd">${error?'❌':'✅'} ${tb}</span><span class="small" style="text-align:right;max-width:58%;color:${error?'var(--red)':'var(--mu)'}">${error?esc(error.message):'tamam'}</span></div>`)}
     if(S.me){const e2=(await sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{test:1,oku:S.oku},updated_at:new Date().toISOString()})).error;rows.push(`<div class="lrow"><span class="bd">${e2?'❌':'✅'} yazma izni</span><span class="small" style="text-align:right;max-width:58%;color:${e2?'var(--red)':'var(--mu)'}">${e2?esc(e2.message):'tamam'}</span></div>`)}
     sheet(rows.join('')+'<p class="small muted" style="margin-top:12px">❌ görünen satırlar için SQL dosyasını yeniden çalıştır ve mesajı bana yaz.</p>','stat','Bağlantı kontrolü')},
+  tpT:el=>{const k=el.dataset.k,i=S.tsel.indexOf(k);if(i>=0)S.tsel.splice(i,1);else if(S.tsel.length<8)S.tsel.push(k);else toast('En fazla 8 tür seçebilirsin');tpSync()},
+  tpAdd:()=>{const i=$('#tpIn');if(!i||!i.value.trim())return;tpAddVal(i.value);i.value='';i.focus()},
+  myData:async()=>{if(!S.me)return;toast('Verilerin hazırlanıyor…');const id=S.me.id,out={olusturma:new Date().toISOString(),hesap:{id,email:S.me.email},profil:S.profile};
+    for(const[tb,col] of [['dinleme','user_id'],['sn_favori','user_id'],['sn_gunluk','user_id'],['sn_ayar','user_id'],['sn_yorum','user_id'],['sn_yorum_begeni','user_id'],['sn_tepki','user_id'],['sn_okur','user_id']]){const r=await sb.from(tb).select('*').eq(col,id).limit(10000);out[tb]=r.error?{hata:r.error.message}:r.data}
+    out.tarayici={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sn.'))out.tarayici[k]=localStorage.getItem(k)}}catch(e){}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='seslinovel-verilerim.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Verilerin indirildi')},
+  delAcc:async()=>{if(!S.me)return;const v=prompt('Hesabın, profilin, yorumların, favorilerin ve tüm ilerlemen kalıcı olarak silinecek. Bu işlem geri alınamaz.\n\nOnaylamak için SİL yaz:');if(v==null)return;
+    if(v.trim().toLocaleUpperCase('tr')!=='SİL'){toast('Onay yazısı eşleşmedi, hesap silinmedi');return}
+    const{error}=await sb.rpc('sn_hesabimi_sil');if(error){fail(error);toast('Hesap silinemedi: '+error.message);return}
+    try{Object.keys(localStorage).filter(k=>k.startsWith('sn.')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+    await sb.auth.signOut();alert('Hesabın ve verilerin silindi.');location.hash='#/ana';location.reload()},
   btab:el=>{S.btab=el.dataset.k;S.edit=false;render()},
   htab:el=>{S.htab=el.dataset.k;render()},
   read:el=>openReader(el.dataset.id,+el.dataset.i),
@@ -950,6 +1018,7 @@ document.addEventListener('input',e=>{const k=e.target.dataset.inp;
   if(k==='moff')$('#mPrev').innerHTML=matchPrev(e.target.value);
   if(k==='q'){S.q=e.target.value;$('#items').innerHTML=items()}
   if(k==='seek'){const v=e.target.value/1000;refreshPlayer(true);if(P.mode==='a'){if(au.duration)au.currentTime=v*au.duration}else{P.ci=Math.min(P.chunks.length-1,Math.floor(v*P.chunks.length));if(P.playing)speak();else hl()}}});
+document.addEventListener('keydown',e=>{if(e.target.id==='tpIn'&&e.key==='Enter'){e.preventDefault();A.tpAdd()}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='mailForm')return;e.preventDefault();const m=$('#mailIn').value.trim();if(!m)return;
   const{error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname}});toast(error?'Gönderilemedi':'Giriş bağlantısı e-postana gönderildi');if(!error)closeSheet()});
 $('#avatarFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!S.me)return;
