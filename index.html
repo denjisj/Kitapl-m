@@ -779,38 +779,53 @@ const isPlaying=()=>P.mode==='a'?!au.paused:P.playing;
 const frac=()=>P.mode==='a'?(au.duration?au.currentTime/au.duration:0):(P.chunks.length?P.ci/P.chunks.length:0);
 function splitText(t){const out=[];t.split(/\n+/).forEach(p=>{(p.match(/[^.!?…]+[.!?…]*["”']?\s*/g)||[]).forEach(s=>{s=s.trim();while(s.length>180){let k=s.lastIndexOf(' ',180);if(k<50)k=180;out.push(s.slice(0,k));s=s.slice(k).trim()}if(s)out.push(s)})});return out}
 function stopAll(){au.pause();speechSynthesis.cancel();P.playing=false}
-function persist(){if(!P.id)return;saveProg(P.id,P.ch,P.mode==='a'?(au.currentTime||0):P.ci,false);flush()}
+function persist(){if(!P.id||P.done)return;saveProg(P.id,P.ch,P.mode==='a'?(au.currentTime||0):P.ci,false);flush()}
 const audIdx=(b,from,d=1)=>{for(let i=from;i>=0&&i<b.bolumler.length;i+=d)if(b.bolumler[i].dosya_url)return i;return -1};
+function loadCh(b,ch,st){const c=b.bolumler[ch];P.id=b.id;P.ch=ch;P.mode='a';P.adv=false;P.done=false;P.playing=false;
+  au.onloadedmetadata=()=>{au.playbackRate=P.rate;if(st&&st<au.duration-3)au.currentTime=st;posState()};
+  au.src=c.dosya_url;au.playbackRate=P.rate;
+  const pr=au.play();if(pr&&pr.then)pr.then(()=>{P.wait=false}).catch(()=>{P.wait=true;if(!document.hidden)toast('Oynatmak için tekrar dokun')});
+  mediaMeta(b,c);updateMini();if(S.sheet==='player')openPlayer();else refreshPlayer()}
 async function playB(id,ch,fromStart){
   const b=S.books.find(x=>x.id===id);if(!b)return;
   const p=S.prog[id];if(ch==null)ch=p&&!p.bitti?p.bolum:0;
   ch=audIdx(b,Math.min(ch,b.bolumler.length-1),1);if(ch<0)ch=audIdx(b,b.bolumler.length-1,-1);
   if(ch<0){toast('Bu kitapta sesli bölüm yok');return}
-  persist();stopAll();markReader(id,'d');P.id=id;P.ch=ch;P.mode='a';const c=b.bolumler[ch];
-  const st=fromStart?0:(p&&!p.bitti&&p.bolum===ch?p.saniye:0);
-  au.src=c.dosya_url;au.onloadedmetadata=()=>{if(st&&st<au.duration-3)au.currentTime=st};au.playbackRate=P.rate;au.play().catch(()=>toast('Oynatmak için tekrar dokun'));
-  mediaMeta(b,c);updateMini();if(S.sheet==='player')openPlayer();else refreshPlayer()}
+  if(P.id)persist();try{speechSynthesis.cancel()}catch(e){}markReader(id,'d');
+  loadCh(b,ch,fromStart?0:(p&&!p.bitti&&p.bolum===ch?p.saniye:0))}
+function stepCh(d){const b=S.books.find(x=>x.id===P.id);if(!b)return false;const n=audIdx(b,P.ch+d,d);if(n<0)return false;
+  saveProg(b.id,n,0,false);loadCh(b,n,0);return true}
 function speak(){speechSynthesis.cancel();if(!P.playing)return;if(P.ci>=P.chunks.length){ended();return}
   const u=new SpeechSynthesisUtterance(P.chunks[P.ci]);u.lang='tr-TR';u.rate=P.rate;const v=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('tr'));if(v)u.voice=v;
   const my=P.ci;u.onend=()=>{if(P.playing&&my===P.ci){P.ci++;speak()}};speechSynthesis.speak(u);hl();updateMini();refreshPlayer()}
 function hl(){const el=$('#plTxt');if(!el)return;el.querySelectorAll('.cur').forEach(x=>x.classList.remove('cur'));const s=el.querySelector(`[data-i="${P.ci}"]`);if(s){s.classList.add('cur');el.scrollTop=s.offsetTop-el.clientHeight/3}}
-function ended(){const b=S.books.find(x=>x.id===P.id);if(!b)return;const n=audIdx(b,P.ch+1,1);
-  if(n>=0)playB(b.id,n,true);else{saveProg(b.id,0,0,true);toast('Kitabı bitirdin');updateMini();refreshPlayer()}}
+function ended(){if(P.adv)return;P.adv=true;const b=S.books.find(x=>x.id===P.id);if(!b)return;
+  if(stepCh(1))return;
+  P.done=true;saveProg(b.id,0,0,true);flush();toast('Kitabı bitirdin');updateMini();refreshPlayer();
+  try{navigator.mediaSession.playbackState='paused'}catch(e){}}
 au.addEventListener('ended',ended);
 au.addEventListener('pause',()=>{if(P.mode==='a'){persist();updateMini();refreshPlayer()}});
 au.addEventListener('play',()=>{updateMini();refreshPlayer()});
+au.addEventListener('playing',()=>{P.wait=false;try{navigator.mediaSession.playbackState='playing'}catch(e){}posState()});
+au.addEventListener('pause',()=>{try{if(!au.ended)navigator.mediaSession.playbackState='paused'}catch(e){}});
+['ratechange','seeked','durationchange'].forEach(ev=>au.addEventListener(ev,posState));
+au.addEventListener('timeupdate',()=>{if(!P.adv&&P.mode==='a'&&au.duration&&isFinite(au.duration)&&au.currentTime>=au.duration-.15&&au.paused)ended()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&P.wait&&P.id&&au.paused&&!au.ended)au.play().then(()=>{P.wait=false}).catch(()=>{})});
 function toggle(){if(!P.id)return;
   if(P.mode==='a'){au.paused?au.play():au.pause()}
   else{if(P.playing){P.playing=false;speechSynthesis.cancel();persist()}else{P.playing=true;speak()}updateMini();refreshPlayer()}}
 function skip(s){if(P.mode==='a'){if(au.duration)au.currentTime=Math.max(0,Math.min(au.duration-.5,au.currentTime+s))}else{P.ci=Math.max(0,Math.min(P.chunks.length-1,P.ci+(s>0?3:-3)));if(P.playing)speak();else{hl();refreshPlayer()}}}
+function posState(){try{if(au.duration&&isFinite(au.duration))navigator.mediaSession.setPositionState({duration:au.duration,playbackRate:au.playbackRate||1,position:Math.min(au.currentTime||0,au.duration)})}catch(e){}}
 function mediaMeta(b,c){try{if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:c.baslik||b.baslik,artist:b.yazar||'',album:b.baslik,artwork:safeUrl(b.kapak)?[{src:safeUrl(b.kapak),sizes:'480x720'}]:[]});
-  const h={play:toggle,pause:toggle,seekbackward:()=>skip(-15),seekforward:()=>skip(30),nexttrack:()=>{const n=audIdx(b,P.ch+1,1);if(n>=0)playB(b.id,n,true)},previoustrack:()=>{const n=audIdx(b,P.ch-1,-1);if(n>=0)playB(b.id,n,true)}};
-  for(const k in h)navigator.mediaSession.setActionHandler(k,h[k])}catch(e){}}
+  const h={play:()=>{au.play().then(()=>{P.wait=false}).catch(()=>{})},pause:()=>au.pause(),stop:()=>au.pause(),
+    seekbackward:()=>skip(-15),seekforward:()=>skip(30),seekto:e=>{if(e&&e.seekTime!=null&&au.duration){au.currentTime=Math.min(e.seekTime,au.duration-.5);posState()}},
+    nexttrack:()=>stepCh(1),previoustrack:()=>{if(au.currentTime>5){au.currentTime=0;posState()}else stepCh(-1)}};
+  for(const k in h)try{navigator.mediaSession.setActionHandler(k,h[k])}catch(e){}}catch(e){}}
 let acc=0,tk=0,racc=0,lastAct=0;
 function flush(){if(!S.me||(!acc&&!racc))return;acc=0;racc=0;const g=gun();sb.from('sn_gunluk').upsert({user_id:S.me.id,gun:g,saniye:S.days[g]||0,okuma:S.rd[g]||0}).then(r=>{if(r.error)console.error(r.error)})}
 setInterval(()=>{if($('#reader').hidden||document.hidden||Date.now()-lastAct>90000)return;racc++;const g=gun();S.rd[g]=(S.rd[g]||0)+1;if(racc>=30)flush()},1000);
 ['touchstart','scroll','click'].forEach(ev=>$('#reader').addEventListener(ev,()=>{lastAct=Date.now()},true));
-setInterval(()=>{if(!isPlaying()||!P.id)return;acc++;const g=gun();S.days[g]=(S.days[g]||0)+1;updateMini(true);refreshPlayer(true);if(++tk%20===0)persist();else if(acc>=60)flush()},1000);
+setInterval(()=>{if(!isPlaying()||!P.id)return;acc++;const g=gun();S.days[g]=(S.days[g]||0)+1;updateMini(true);refreshPlayer(true);if(++tk%20===0){persist();posState()}else if(acc>=60)flush()},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();flush();saveRd()}});addEventListener('pagehide',()=>{persist();flush()});
 function updateMini(light){const m=$('#mini'),b=P.id&&S.books.find(x=>x.id===P.id);if(!b){m.hidden=true;return}m.hidden=false;
   $('#miniPg').style.width=frac()*100+'%';$('#miniPg').classList.toggle('on',isPlaying());const c=b.bolumler[P.ch]||{};$('#miniS').textContent=`${c.baslik||''}${P.mode==='a'?' · '+fmtT(au.currentTime):''}`;
