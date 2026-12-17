@@ -571,6 +571,8 @@ header.sub .hbell{display:none}
 .palb:hover{border-color:var(--mu2)}.palb.on{border-color:var(--act);box-shadow:0 0 0 3px var(--bub-soft)}
 .palb .psw{display:flex;height:28px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}.palb .psw i{flex:1}
 .palb b{display:flex;justify-content:space-between;align-items:center;font:600 13.5px var(--sans)}.palb b span{font-size:11.5px;font-weight:500;color:var(--mu)}.palb.on b span{color:var(--act);font-weight:700}
+.koiLayer{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:15;contain:strict}
+@media print{.koiLayer{display:none}}
 </style>
 </head>
 <body>
@@ -605,6 +607,169 @@ header.sub .hbell{display:none}
 <script>
 const AYAR={URL:"https://pnnukgjkthoiqbutxsuu.supabase.co",KEY:"sb_publishable_aM1geHHmhjKoHpFOOs9Z1Q_MVOAV7MT",ADMIN:"erenats13@gmail.com",SORUMLU:"SesliNovel",ILETISIM:"",KVKK_TARIH:"16 Aralık 2026"};
 const BUCKET='sesli-kitaplar';
+/* ============================================================
+   Koi balıkları — dekoratif katman
+   Hareket ve gövde mantığı nagomi'den uyarlandı:
+   https://github.com/msk1039/nagomi
+   Lisans: PolyForm Noncommercial 1.0.0
+   https://polyformproject.org/licenses/noncommercial/1.0.0
+   Required Notice: Copyright 2026 Mayank Kadam (https://github.com/msk1039)
+   ------------------------------------------------------------
+   AYARLAR — balık sayısını ve hızını buradan değiştirebilirsin.
+   Okurlar da Profil → Ayarlar → Koi balıkları'ndan seçebilir.
+   ============================================================ */
+const KOI_AYAR={
+  acik:true,          // ilk açılışta balıklar görünsün mü
+  sayi:5,             // varsayılan balık sayısı
+  hiz:1,              // varsayılan hız çarpanı (0.6 yavaş · 1 normal · 1.5 hızlı)
+  sayiSecenek:[3,5,8,12],
+  hizSecenek:[[0.6,'Yavaş'],[1,'Normal'],[1.5,'Hızlı']],
+  boyut:1,            // balık gövde uzunluğu çarpanı
+  olcek:1,            // ekran ölçeği (1.2 = her şey %20 daha büyük)
+  saydamlik:0.92,     // 0–1, balıkların genel görünürlüğü
+  golge:true,         // balıkların altında hafif gölge
+  mobilFps:30,        // mobilde saniyedeki kare sınırı (pil için)
+  kacmaYaricap:90     // dokunulan yere bu kadar px yakın balıklar kaçar
+};
+const KoiLayer=(()=>{
+  const N=14,TAU=Math.PI*2,ST=1/60;
+  // Kırmızı-beyaz aileler: Kohaku ve Tancho (nagomi renkleri)
+  const KOHAKU={base:'#F1EADB',accent:'#DC4B2F',fin:'rgba(230,221,202,.78)',eye:'#171815'};
+  const TANCHO={base:'#F2EBDC',accent:'#DA4430',fin:'rgba(231,222,206,.78)',eye:'#171815'};
+  const KOHAKU_DESEN=[
+    [{p:.17,l:.09,w:.74,o:.04},{p:.48,l:.115,w:.69,o:-.12},{p:.76,l:.085,w:.62,o:.16}],
+    [{p:.22,l:.092,w:.68,o:.08},{p:.51,l:.09,w:.6,o:-.18},{p:.79,l:.074,w:.54,o:.22}],
+    [{p:.14,l:.07,w:.6,o:0},{p:.36,l:.14,w:.82,o:.1},{p:.66,l:.11,w:.7,o:-.08}],
+    [{p:.2,l:.13,w:.8,o:-.05},{p:.58,l:.08,w:.5,o:.3},{p:.7,l:.06,w:.42,o:-.28}]];
+  const TANCHO_DESEN=[{p:.16,l:.07,w:.52,o:0}];
+  // küçük vektör yardımcıları
+  const V=(x=0,y=0)=>({x,y}),add=(a,b)=>V(a.x+b.x,a.y+b.y),sub=(a,b)=>V(a.x-b.x,a.y-b.y),mul=(a,s)=>V(a.x*s,a.y*s),
+    len=a=>Math.hypot(a.x,a.y),nrm=(a,f=V(1,0))=>{const m=len(a);return m>1e-4?mul(a,1/m):V(f.x,f.y)},
+    ang=t=>V(Math.cos(t),Math.sin(t)),perp=a=>V(-a.y,a.x),lerp=(a,b,t)=>add(a,mul(sub(b,a),t)),
+    clamp=(v,l,h)=>Math.max(l,Math.min(v,h)),wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
+  let rs=(Date.now()^0x00c0ffee)>>>0;const rnd=()=>{rs^=rs<<13;rs>>>=0;rs^=rs>>>17;rs^=rs<<5;rs>>>=0;return (rs&0xffffff)/0x1000000},rr=(a,b)=>a+(b-a)*rnd();
+  const GLIDE=0,COAST=1,HOVER=2,BURST=3,PIVOT=4;
+  const DUR=[[1.7,5.2],[.7,2.1],[.65,3.1],[.32,.92],[.3,.78]];
+  let cv,cx,W=480,H=270,SC=2,DPR=1,fish=[],on=false,raf=0,last=0,lastDraw=0,acc=0,T=0,mobile=false,cfg={},paused=false,pollT=0;
+
+  function makeFish(i){
+    const k={},tiny=i%3===2;
+    k.pos=V(rr(40,W-40),rr(40,H-40));k.heading=rr(-Math.PI,Math.PI);
+    k.cruise=rr(13,21);k.max=k.cruise*rr(1.55,1.9);k.speed=k.cruise*rr(.72,1.05);k.turn=rr(4.4,6.8);
+    k.len=(tiny?rr(18,23):rr(27,38))*cfg.boyut;k.bw=k.len*(tiny?rr(.18,.22):rr(.17,.2));
+    k.phaseOff=rr(0,TAU);k.phase=k.phaseOff;k.wander=rr(0,100);k.av=0;k.effort=.6;
+    k.depth=rr(.05,.18);k.tDepth=k.depth;k.dRate=3/rr(2,5);k.dDur=rr(8,22);k.dAge=rr(0,k.dDur*.7);k.deep=false;
+    k.state=i%5;k.sDur=rr(...DUR[k.state]);k.sAge=rr(0,k.sDur*.8);k.pivot=k.heading;k.vel=mul(ang(k.heading),k.speed);
+    const tancho=i%4===3;k.col=tancho?TANCHO:KOHAKU;
+    k.desen=tancho?TANCHO_DESEN:KOHAKU_DESEN[Math.floor(rnd()*KOHAKU_DESEN.length)].map(p=>({...p,p:p.p+rr(-.03,.03),o:p.o+rr(-.08,.08)}));
+    k.spine=[];k.rsp=[];const back=mul(ang(k.heading),-k.len/(N-1));
+    for(let n=0;n<N;n++){k.spine[n]=add(k.pos,mul(back,n));k.rsp[n]=V(k.spine[n].x,k.spine[n].y)}
+    return k}
+  function enter(k,s){k.state=s;k.sAge=0;k.sDur=rr(...DUR[s]);if(s===PIVOT){const d=rnd()<.5?-1:1;k.pivot=wrap(k.heading+d*rr(.85,2.35))}}
+  function natural(k,dt){k.sAge+=dt;if(k.sAge<k.sDur)return;const r=rnd();
+    switch(k.state){
+      case GLIDE:enter(k,r<.25?COAST:r<.43?HOVER:r<.61?PIVOT:r<.72?BURST:GLIDE);break;
+      case COAST:enter(k,r<.38?HOVER:r<.72?GLIDE:r<.9?PIVOT:BURST);break;
+      case HOVER:enter(k,r<.34?PIVOT:r<.55?BURST:GLIDE);break;
+      case BURST:enter(k,COAST);break;
+      case PIVOT:enter(k,r<.38?BURST:GLIDE);break}}
+  function depth(k,dt){k.dAge+=dt;if(k.dAge>=k.dDur){k.dAge=0;if(rnd()<.72)k.deep=!k.deep;
+      k.tDepth=k.deep?rr(.45,.75):rr(.04,.22);k.dDur=k.deep?rr(4,10):rr(8,22);k.dRate=3/rr(2,5)}
+    k.depth+=(k.tDepth-k.depth)*(1-Math.exp(-k.dRate*dt))}
+  function steer(i){const k=fish[i],fw=ang(k.heading);let s=mul(fw,.95);
+    if(k.state===PIVOT)s=mul(ang(k.pivot),4.7);
+    else if(k.state!==HOVER){const w=Math.sin(T*.29+k.wander)*.7+Math.sin(T*.113+k.wander*1.73)*.45;s=add(s,mul(ang(k.heading+w),.62))}
+    // birbirleriyle etkileşim: ayrılma, hizalanma, bir arada kalma
+    let sep=V(),ali=V(),coh=V(),nb=0;
+    for(let j=0;j<fish.length;j++){if(j===i)continue;const o=fish[j],off=sub(k.pos,o.pos),d=len(off);
+      if(d>.001&&d<37){nb++;coh=add(coh,o.pos);ali=add(ali,nrm(o.vel));if(d<14)sep=add(sep,mul(nrm(off),(14-d)/14))}}
+    if(nb){coh=nrm(sub(mul(coh,1/nb),k.pos),fw);ali=nrm(ali,fw);s=add(s,mul(coh,.25));s=add(s,mul(ali,.42));s=add(s,mul(sep,2.8))}
+    const m=32,e=V();if(k.pos.x<m)e.x+=(m-k.pos.x)/m;if(k.pos.x>W-m)e.x-=(k.pos.x-(W-m))/m;if(k.pos.y<m)e.y+=(m-k.pos.y)/m;if(k.pos.y>H-m)e.y-=(k.pos.y-(H-m))/m;
+    s=add(s,mul(e,4.8));return nrm(s,fw)}
+  function want(k){switch(k.state){case GLIDE:return k.cruise;case COAST:return k.cruise*.28;case HOVER:return 0;case BURST:return k.max*1.08;default:return k.cruise*.16}}
+  function integrate(k,des,ds,dt){const piv=k.state===PIVOT,err=wrap(Math.atan2(des.y,des.x)-k.heading);
+    k.av+=(err*k.turn*(piv?2.65:1)-k.av*(piv?2.15:3.8))*dt;k.av=clamp(k.av,-(piv?4.35:2.25),piv?4.35:2.25);k.heading=wrap(k.heading+k.av*dt);
+    let resp=1.65,eff=.62;if(k.state===COAST){resp=1.05;eff=.16}else if(k.state===HOVER){resp=3.6;eff=.05}else if(k.state===BURST){resp=6.4;eff=1.22}else if(piv){resp=4.2;eff=1}
+    k.speed+=(ds-k.speed)*(1-Math.exp(-resp*dt));k.effort+=(eff-k.effort)*(1-Math.exp(-4.5*dt));
+    k.vel=mul(ang(k.heading),k.speed);k.pos=add(k.pos,mul(k.vel,dt));
+    k.phase+=(.45+(k.speed/k.max)*4.6+k.effort*.9)*dt;
+    k.spine[0]=V(k.pos.x,k.pos.y);const sp=k.len/(N-1);
+    for(let n=1;n<N;n++){const dir=nrm(sub(k.spine[n],k.spine[n-1]),mul(ang(k.heading),-1)),c=add(k.spine[n-1],mul(dir,sp));k.spine[n]=lerp(k.spine[n],c,.94-(n/(N-1))*.17)}}
+  function step(dt){const d=[],s=[];
+    for(let i=0;i<fish.length;i++){const k=fish[i];natural(k,dt);depth(k,dt);d[i]=steer(i);s[i]=want(k)}
+    for(let i=0;i<fish.length;i++)integrate(fish[i],d[i],s[i],dt)}
+  // gövdeyi kuyruğa doğru dalgalandır (yüzme hareketi)
+  function bend(k){k.rsp[0]=V(k.spine[0].x,k.spine[0].y);
+    for(let n=1;n<N;n++){const t=n/(N-1),tg=nrm(sub(k.spine[Math.max(0,n-1)],k.spine[Math.min(N-1,n+1)]),ang(k.heading)),nm=perp(tg),
+      w=Math.sin(k.phase-t*6.1)*k.bw*1.15*Math.pow(t,1.72)*(.08+k.effort*.92);k.rsp[n]=add(k.spine[n],mul(nm,w))}}
+  const widthAt=(k,n)=>{const t=n/(N-1),p=t<.18?.73+(t/.18)*.27:Math.pow(Math.max(0,1-(t-.18)/.82),.72);return Math.max(.7,k.bw*p)};
+  function tri(p,a,b,c){p.moveTo(a.x,a.y);p.quadraticCurveTo(b.x,b.y,c.x,c.y);p.closePath()}
+  function draw(k){bend(k);const L=[],R=[],sp=k.rsp;
+    for(let n=0;n<N;n++){const tg=nrm(sub(sp[Math.max(0,n-1)],sp[Math.min(N-1,n+1)]),ang(k.heading)),nm=perp(tg),hw=widthAt(k,n);L[n]=add(sp[n],mul(nm,hw));R[n]=add(sp[n],mul(nm,-hw))}
+    const hf=nrm(sub(sp[0],sp[1]),ang(k.heading));
+    // yüzgeçler: göğüs, karın, kuyruk
+    const fin=new Path2D(),pt=nrm(sub(sp[3],sp[5]),ang(k.heading)),pn=perp(pt);
+    const paddle=k.state===HOVER?1:k.state===PIVOT?.85:.45,pulse=.82+paddle*.25*Math.sin(k.phase*.64+k.phaseOff),reach=k.bw*(.55+paddle*.25)*pulse;
+    tri(fin,L[3],add(add(L[4],mul(pn,reach*1.6)),mul(pt,-k.bw*.5)),L[6]);
+    tri(fin,R[3],add(add(R[4],mul(pn,-reach*1.6)),mul(pt,-k.bw*.5)),R[6]);
+    const vt=nrm(sub(sp[7],sp[9]),ang(k.heading)),vn=perp(vt),vr=k.bw*(.28+.05*pulse);
+    tri(fin,L[7],add(L[8],mul(vn,vr*1.5)),L[9]);tri(fin,R[7],add(R[8],mul(vn,-vr*1.5)),R[9]);
+    const tn=N-1,tf=nrm(sub(sp[tn-1],sp[tn]),ang(k.heading)),tnm=perp(tf),tb=mul(tf,-1),spr=k.bw*(.62+.12*Math.sin(k.phase-.8)),
+      tip=add(sp[tn],mul(tb,k.bw*1.5)),up=add(tip,mul(tnm,spr)),lo=add(tip,mul(tnm,-spr)),notch=add(sp[tn],mul(tb,k.bw*.86)),root=sp[tn-1];
+    fin.moveTo(root.x,root.y);fin.quadraticCurveTo(up.x-tb.x*k.bw*.4,up.y-tb.y*k.bw*.4,up.x,up.y);fin.quadraticCurveTo(notch.x,notch.y,notch.x,notch.y);
+    fin.quadraticCurveTo(notch.x,notch.y,lo.x,lo.y);fin.quadraticCurveTo(lo.x-tb.x*k.bw*.4,lo.y-tb.y*k.bw*.4,root.x,root.y);fin.closePath();
+    // gövde
+    const body=new Path2D(),hr=widthAt(k,0)*.95;body.moveTo(R[0].x,R[0].y);
+    body.bezierCurveTo(R[0].x+hf.x*hr,R[0].y+hf.y*hr,L[0].x+hf.x*hr,L[0].y+hf.y*hr,L[0].x,L[0].y);
+    for(let n=1;n<N;n++){const m=lerp(L[n-1],L[n],.5);body.quadraticCurveTo(L[n-1].x,L[n-1].y,m.x,m.y)}body.lineTo(L[N-1].x,L[N-1].y);
+    body.lineTo(R[N-1].x,R[N-1].y);for(let n=N-1;n>0;n--){const m=lerp(R[n],R[n-1],.5);body.quadraticCurveTo(R[n].x,R[n].y,m.x,m.y)}body.closePath();
+    const vd=clamp((k.depth-.1)/.62,0,1),alpha=cfg.saydamlik*(1-vd*.42);
+    if(cfg.golge){cx.save();cx.globalAlpha=alpha*(.2-vd*.08);cx.translate(2.2+vd*-1.2,5+vd*-2.4);cx.fillStyle='#06181c';cx.fill(fin);cx.fill(body);cx.restore()}
+    cx.globalAlpha=alpha;cx.fillStyle=k.col.fin;cx.fill(fin);
+    cx.fillStyle=k.col.base;cx.fill(body);
+    // kırmızı desenler gövdeye kırpılır, balık kıvrıldıkça yerinde kalır
+    cx.save();cx.clip(body);cx.fillStyle=k.col.accent;
+    for(let pi=0;pi<k.desen.length;pi++){const d=k.desen[pi],sP=d.p*(N-1),n=Math.min(N-2,Math.floor(sP)),a=sP-n,c=lerp(sp[n],sp[n+1],a),
+      f=nrm(sub(sp[Math.max(0,n-1)],sp[Math.min(N-1,n+2)]),ang(k.heading)),nm=perp(f),lw=widthAt(k,n)*(1-a)+widthAt(k,n+1)*a,
+      pc=add(c,mul(nm,lw*d.o)),fr=k.len*d.l,sr=lw*d.w,ph=pi*1.73+d.p*5.1;cx.beginPath();
+      for(let s=0;s<=14;s++){const t=s/14*TAU,wb=1+Math.sin(t*3+ph)*.08+Math.cos(t*2-ph*.7)*.045,p=add(add(pc,mul(f,Math.cos(t)*fr*wb)),mul(nm,Math.sin(t)*sr*wb));s?cx.lineTo(p.x,p.y):cx.moveTo(p.x,p.y)}
+      cx.fill()}
+    // sırt çizgisi
+    cx.globalAlpha=alpha*.16;cx.strokeStyle='#7a2a1c';cx.lineWidth=k.bw*.12;cx.beginPath();cx.moveTo(sp[2].x,sp[2].y);for(let n=3;n<10;n++)cx.lineTo(sp[n].x,sp[n].y);cx.stroke();
+    cx.restore();
+    // gözler
+    cx.globalAlpha=alpha;cx.fillStyle=k.col.eye;const hn=perp(hf),ea=add(sp[0],mul(hf,k.bw*.08)),eo=widthAt(k,0)*.58,er=Math.max(.58,k.bw*.11);
+    for(const sg of[1,-1]){const e=add(ea,mul(hn,eo*sg));cx.beginPath();cx.arc(e.x,e.y,er,0,TAU);cx.fill()}
+    cx.globalAlpha=1}
+  function frame(now){raf=0;if(!on)return;
+    if(paused){cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cv.style.visibility='hidden';pollT=setTimeout(()=>{pollT=0;check();if(on&&!raf)raf=requestAnimationFrame(frame)},400);return}
+    cv.style.visibility='';let dt=Math.min(.1,(now-(last||now))/1000);last=now;acc+=dt*cfg.hiz;
+    while(acc>=ST){step(ST);T+=ST;acc-=ST}
+    const gap=mobile?1000/cfg.mobilFps-2:0;
+    if(now-lastDraw>=gap){lastDraw=now;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.setTransform(DPR*SC,0,0,DPR*SC,0,0);for(const k of fish)draw(k)}
+    raf=requestAnimationFrame(frame)}
+  function size(){const w=innerWidth,h=innerHeight;mobile=w<760||matchMedia('(pointer:coarse)').matches;SC=(w<600?1.6:2)*(KOI_AYAR.olcek||1);DPR=Math.min(devicePixelRatio||1,mobile?1.5:2);
+    const nW=w/SC,nH=h/SC;if(fish.length){const sx=nW/W,sy=nH/H;for(const k of fish){const dx=k.pos.x*sx-k.pos.x,dy=k.pos.y*sy-k.pos.y;k.pos.x+=dx;k.pos.y+=dy;for(const p of k.spine){p.x+=dx;p.y+=dy}}}
+    W=nW;H=nH;if(cv){cv.width=Math.round(w*DPR);cv.height=Math.round(h*DPR)}}
+  function setCount(n){n=clamp(Math.round(n),1,24);while(fish.length<n)fish.push(makeFish(fish.length));fish.length=n}
+  // dokunulan yere yakın balıklar ürküp kaçar (tıklamayı engellemez)
+  function startle(e){if(!on||paused)return;const p=V(e.clientX/SC,e.clientY/SC),r=cfg.kacmaYaricap/SC;
+    for(const k of fish){const off=sub(k.pos,p),d=len(off);if(d<r){k.heading=Math.atan2(off.y,off.x)+rr(-.5,.5);k.speed=k.max;k.av+=rr(-1.5,1.5);enter(k,BURST);k.tDepth=Math.min(.75,k.depth+.25)}}}
+  function check(){const rd=document.getElementById('reader');paused=!!(rd&&!rd.hidden)}
+  function start(){if(on)return;on=true;if(!cv){cv=document.createElement('canvas');cv.className='koiLayer';cv.setAttribute('aria-hidden','true');cx=cv.getContext('2d');document.body.appendChild(cv);size();
+      addEventListener('resize',size,{passive:true});addEventListener('pointerdown',startle,{passive:true,capture:true});
+      const rd=document.getElementById('reader');if(rd)new MutationObserver(check).observe(rd,{attributes:true,attributeFilter:['hidden']})}
+    cv.hidden=false;check();last=0;setCount(cfg.sayi);raf=requestAnimationFrame(frame)}
+  function stop(){on=false;if(raf)cancelAnimationFrame(raf);raf=0;if(pollT)clearTimeout(pollT);pollT=0;if(cv){cv.hidden=true;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height)}}
+  function apply(c){cfg=Object.assign({},KOI_AYAR,c||{});if(cfg.acik){if(on)setCount(cfg.sayi);else start()}else stop()}
+  return {apply,state:()=>({on,paused,n:fish.length,fish})};
+})();
+function koiPref(){let p={};try{p=JSON.parse(localStorage.getItem('sn.koi')||'{}')||{}}catch(e){}
+  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return {acik:p.acik!=null?!!p.acik:(KOI_AYAR.acik&&!rm),sayi:KOI_AYAR.sayiSecenek.includes(+p.sayi)?+p.sayi:KOI_AYAR.sayi,hiz:KOI_AYAR.hizSecenek.some(h=>h[0]===+p.hiz)?+p.hiz:KOI_AYAR.hiz}}
+function koiSet(ch){const p=Object.assign(koiPref(),ch);try{localStorage.setItem('sn.koi',JSON.stringify(p))}catch(e){}KoiLayer.apply(p);return p}
+KoiLayer.apply(koiPref());
+
 const I={
   flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-1.5 4L16 12H5"/></svg>',
   mega:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 001 1h2l5 4V5L6 9H4a1 1 0 00-1 1z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12"/></svg>',
@@ -709,10 +874,10 @@ function markReader(kid,tur){if(!kid)return;const d=tur==='d',o=tur==='o';
   if(!GRD.has(kid)){GRD.add(kid);S.okSay[kid]=(S.okSay[kid]||0)+1;try{localStorage.setItem('sn.mrd',JSON.stringify([...GRD]))}catch(e){}}
   sb.rpc('sn_misafir_okudu',{k:kid,m:misafirId(),c:cihaz(),d,o}).then(r=>{if(r.error)console.error(r.error)})}
 let setT;function saveSet(){try{localStorage.setItem('sn.oku',JSON.stringify(S.oku))}catch(e){}if(!S.me)return;clearTimeout(setT);
-  setT=setTimeout(()=>{sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{rs:RS,theme:localStorage.getItem('sn.theme')||'',pal:curPal(),goal:+localStorage.getItem('sn.goal')||30,rate:P.rate,oku:S.oku,acm:localStorage.getItem('sn.acm')==='1',nseen:+localStorage.getItem('sn.nseen')||0,npush:localStorage.getItem('sn.npush')==='1'},updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.error(r.error)})},900)}
+  setT=setTimeout(()=>{sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{rs:RS,theme:localStorage.getItem('sn.theme')||'',pal:curPal(),koi:koiPref(),goal:+localStorage.getItem('sn.goal')||30,rate:P.rate,oku:S.oku,acm:localStorage.getItem('sn.acm')==='1',nseen:+localStorage.getItem('sn.nseen')||0,npush:localStorage.getItem('sn.npush')==='1'},updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.error(r.error)})},900)}
 async function loadSet(){if(!S.me)return;const{data}=await sb.from('sn_ayar').select('ayar').eq('user_id',S.me.id).maybeSingle();const a=data&&data.ayar;if(!a)return;
   if(a.rs){Object.assign(RS,a.rs);localStorage.setItem('sn.rs',JSON.stringify(RS))}
-  if(a.theme!=null){localStorage.setItem('sn.theme',a.theme);document.documentElement.dataset.theme=a.theme}if(a.pal)applyPal(a.pal);else syncMeta();
+  if(a.theme!=null){localStorage.setItem('sn.theme',a.theme);document.documentElement.dataset.theme=a.theme}if(a.pal)applyPal(a.pal);else syncMeta();if(a.koi&&typeof a.koi==='object')koiSet(a.koi);
   if(a.goal)localStorage.setItem('sn.goal',a.goal);
   if(a.rate){P.rate=Math.min(1.5,+a.rate);localStorage.setItem('sn.rate',P.rate)}
   if(a.acm!=null)localStorage.setItem('sn.acm',a.acm?'1':'0');
@@ -967,7 +1132,7 @@ function vProf(){
   <div class="group"><div class="gh">Son 7 gün (dakika)</div><div class="gb"><div class="wk">${wk.map(x=>`<div><em>${x.s?Math.round(x.s/60):''}</em><i style="height:${Math.max(3,x.s/mx*88)}%;${x.s?'':'background:var(--fill)'}"></i><span>${DN[x.d.getDay()]}</span></div>`).join('')}</div></div></div>
   ${(()=>{const B=badges(),n=B.filter(x=>x[2]>=x[3]).length;return `<h2 class="sec">Rozetler <small>${n}/${B.length}</small></h2><div class="group" style="margin-top:0"><div class="gb"><div class="bdg">${B.map(([e,ad,v,h])=>`<div class="bd1 ${v>=h?'on':''}" title="${esc(ad)}"><span class="md">${e}</span><b>${esc(ad)}</b><small>${v>=h?'Kazanıldı':`${Math.floor(Math.min(v,h)*10)/10}/${h}`}</small></div>`).join('')}</div></div></div>`})()}
   ${hist.length?`<h2 class="sec">Son dinlediklerim</h2><div class="list">${hist.map(lrow).join('')}</div>`:''}
-  <div class="group"><div class="gh">Ayarlar</div><div class="gb"><label class="f" style="margin-top:0">Tema</label><div class="seg" style="margin:4px 0 12px">${[['','Sistem'],['light','Açık'],['dark','Koyu']].map(([v,n])=>`<button class="${th===v?'on':''}" data-act="theme" data-v="${v}">${n}</button>`).join('')}</div><label class="f">Renk paleti</label><div class="pals" role="group" aria-label="Renk paleti">${PALS.map(([k,n,c])=>`<button type="button" class="palb ${curPal()===k?'on':''}" data-act="pal" data-v="${k}" aria-pressed="${curPal()===k}"><span class="psw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}<span>${curPal()===k?'Seçili':''}</span></b></button>`).join('')}</div><label class="f">Oynatma hızı</label><div class="seg" style="margin:4px 0 0">${[0.75,1,1.25,1.5].map(v=>`<button class="${P.rate===v?'on':''}" data-act="defRate" data-v="${v}">${v}×</button>`).join('')}</div>${'Notification' in window?`<div class="row" style="justify-content:space-between;margin-top:16px"><div><b style="font-size:14.5px">Tarayıcı bildirimleri</b><div class="small muted">Site açıkken arka plandaysa yeni bölüm ve yanıt için bildirim gösterir.</div></div><button class="tgl ${localStorage.getItem('sn.npush')==='1'&&Notification.permission==='granted'?'on':''}" data-act="npush" aria-label="Tarayıcı bildirimleri"></button></div>`:''}</div></div><div class="group"><div class="gh">Gizlilik ve KVKK</div><div class="gb" style="padding-top:4px;padding-bottom:4px"><button class="prow" onclick="go('#/kvkk')">${I.shield}<span>KVKK Aydınlatma Metni</span>${I.chev}</button><button class="prow" data-act="myData">${I.list}<span>Verilerimi indir</span>${I.chev}</button><button class="prow red" data-act="delAcc">${I.trash}<span>Hesabımı ve verilerimi sil</span></button></div></div>
+  <div class="group"><div class="gh">Ayarlar</div><div class="gb"><label class="f" style="margin-top:0">Tema</label><div class="seg" style="margin:4px 0 12px">${[['','Sistem'],['light','Açık'],['dark','Koyu']].map(([v,n])=>`<button class="${th===v?'on':''}" data-act="theme" data-v="${v}">${n}</button>`).join('')}</div><label class="f">Renk paleti</label><div class="pals" role="group" aria-label="Renk paleti">${PALS.map(([k,n,c])=>`<button type="button" class="palb ${curPal()===k?'on':''}" data-act="pal" data-v="${k}" aria-pressed="${curPal()===k}"><span class="psw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}<span>${curPal()===k?'Seçili':''}</span></b></button>`).join('')}</div>${(()=>{const kp=koiPref();return `<div class="row" style="justify-content:space-between;gap:12px;margin:2px 0 4px"><div><b style="font-size:14.5px">Koi balıkları</b><div class="small muted">Ekranda süzülen dekoratif balıklar. Okurken gizlenir.</div></div><button class="tgl ${kp.acik?'on':''}" data-act="koiT" aria-label="Koi balıkları" aria-pressed="${kp.acik}"></button></div>${kp.acik?`<label class="f">Balık sayısı</label><div class="seg" style="margin:4px 0 8px">${KOI_AYAR.sayiSecenek.map(n=>`<button class="${kp.sayi===n?'on':''}" data-act="koiN" data-v="${n}">${n}</button>`).join('')}</div><label class="f">Yüzme hızı</label><div class="seg" style="margin:4px 0 12px">${KOI_AYAR.hizSecenek.map(([v,n])=>`<button class="${kp.hiz===v?'on':''}" data-act="koiH" data-v="${v}">${n}</button>`).join('')}</div>`:'<div style="height:10px"></div>'}`})()}<label class="f">Oynatma hızı</label><div class="seg" style="margin:4px 0 0">${[0.75,1,1.25,1.5].map(v=>`<button class="${P.rate===v?'on':''}" data-act="defRate" data-v="${v}">${v}×</button>`).join('')}</div>${'Notification' in window?`<div class="row" style="justify-content:space-between;margin-top:16px"><div><b style="font-size:14.5px">Tarayıcı bildirimleri</b><div class="small muted">Site açıkken arka plandaysa yeni bölüm ve yanıt için bildirim gösterir.</div></div><button class="tgl ${localStorage.getItem('sn.npush')==='1'&&Notification.permission==='granted'?'on':''}" data-act="npush" aria-label="Tarayıcı bildirimleri"></button></div>`:''}</div></div><div class="group"><div class="gh">Gizlilik ve KVKK</div><div class="gb" style="padding-top:4px;padding-bottom:4px"><button class="prow" onclick="go('#/kvkk')">${I.shield}<span>KVKK Aydınlatma Metni</span>${I.chev}</button><button class="prow" data-act="myData">${I.list}<span>Verilerimi indir</span>${I.chev}</button><button class="prow red" data-act="delAcc">${I.trash}<span>Hesabımı ve verilerimi sil</span></button></div></div>
   ${isAdmin()?`<div class="adm">${I.shield} Yönetici</div><div class="group" style="margin-top:8px"><div class="gb"><button class="btn pri sm full" style="margin-bottom:10px" onclick="go('#/panel')">${I.chart} Yönetim paneli</button><button class="btn sm full" data-act="dbtest">Veritabanı bağlantısını kontrol et</button></div></div>`:''}`}
 
 /* ---------- alt sayfa, giriş ---------- */
@@ -1316,6 +1481,9 @@ const A={
   goalSet:el=>{$('#goalIn').value=el.dataset.v},
   goalSave:()=>{const v=Math.round(+$('#goalIn').value);if(!(v>=1&&v<=600)){toast('1 ile 600 dakika arası gir');return}localStorage.setItem('sn.goal',v);saveSet();closeSheet();render();toast('Günlük hedef: '+v+' dk')},
   theme:el=>{const v=el.dataset.v;localStorage.setItem('sn.theme',v);document.documentElement.dataset.theme=v;syncMeta();saveSet();render()},
+  koiT:()=>{const p=koiSet({acik:!koiPref().acik});saveSet();render();toast(p.acik?'Koi balıkları açıldı':'Koi balıkları kapatıldı')},
+  koiN:el=>{koiSet({sayi:+el.dataset.v});saveSet();render()},
+  koiH:el=>{koiSet({hiz:+el.dataset.v});saveSet();render()},
   pal:el=>{applyPal(el.dataset.v);saveSet();render();const n=(PALS.find(p=>p[0]===curPal())||[])[1];if(n)toast(n+' paleti uygulandı')},
   defRate:el=>{P.rate=Math.min(1.5,+el.dataset.v);au.playbackRate=P.rate;localStorage.setItem('sn.rate',P.rate);saveSet();render()},
   stat:el=>{const k=el.dataset.k;
