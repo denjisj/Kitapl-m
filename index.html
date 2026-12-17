@@ -431,8 +431,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 }
 
 .dtitle{display:none}
-.dur{position:absolute;left:6px;top:6px;z-index:3;height:22px;padding:0 8px;border-radius:7px;display:inline-flex;align-items:center;gap:5px;font:700 10.5px/1 var(--sans);letter-spacing:.03em;color:#fff;background:rgba(6,12,18,.72);backdrop-filter:blur(6px)}
-.dur:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dc)}
+.dur{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--dc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dur:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 .dur.dv{--dc:#5fc48a}.dur.tm{--dc:#86c9dc}.dur.br{--dc:#ef6a5b}
 .sdur i{width:8px;height:8px;border-radius:50%;background:var(--dc)}.sdur.dv{--dc:#5fc48a}.sdur.tm{--dc:#86c9dc}.sdur.br{--dc:#ef6a5b}
 .dsel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dsel .chip{height:42px;padding:0 6px;justify-content:center;display:inline-flex;align-items:center;white-space:nowrap;font-size:13px}
@@ -610,15 +610,15 @@ function render(){
   if(sub){const b=S.books.find(x=>x.id===r.a);if(b)$('#ttl').textContent=b.baslik}
   updateMini()}
 const lbar=b=>{const p=S.prog[b.id];return p&&!p.bitti&&b.bolumler.length?`<div class="bar"><i style="width:${Math.round(p.bolum/b.bolumler.length*100)}%"></i></div>`:''};
-const lcard=b=>`<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}${durBadge(b)}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div><div class="m"><span>${b.bolumler.length} bölüm</span>${S.okSay[b.id]?`<span>${I.eye}${S.okSay[b.id]}</span>`:''}</div></button>`;
-const lrow=b=>`<button class="li" data-act="open" data-id="${b.id}">${cover(b,48)}<div class="bd"><div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${lbar(b)}</div>${I.chev}</button>`;
+const lcard=b=>`<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}<div class="m"><span>${b.bolumler.length} bölüm</span>${S.okSay[b.id]?`<span>${I.eye}${S.okSay[b.id]}</span>`:''}</div></button>`;
+const lrow=b=>`<button class="li" data-act="open" data-id="${b.id}">${cover(b,48)}<div class="bd"><div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}${lbar(b)}</div>${I.chev}</button>`;
 const turs=b=>(b&&b.tur||'').split(',').map(s=>s.trim()).filter(Boolean);
 const allTurs=()=>[...new Set(S.books.flatMap(turs))].sort((a,b)=>a.localeCompare(b,'tr'));
 const DURUM={devam:{ad:'Devam ediyor',k:'dv',ses:'/ses/devam-ediyor.mp3',m:'Şimdilik seslendirilen bölümlerin sonuna geldin. Yeni bölümler yakında burada, takipte kal.'},
   tamamlandi:{ad:'Tamamlandı',k:'tm',ses:'/ses/tamamlandi.mp3',m:'Tebrikler, seriyi baştan sona dinledin. Bu yolculukta bizimle olduğun için teşekkürler.'},
   birakildi:{ad:'Bırakıldı',k:'br',ses:'/ses/birakildi.mp3',m:'Bu serinin seslendirmesi şimdilik burada bırakıldı. Yeni seriler için takipte kal.'}};
 const durumOf=b=>DURUM[b&&b.durum]?b.durum:'devam';
-const durBadge=b=>{const d=DURUM[durumOf(b)];return `<span class="dur ${d.k}">${d.ad}</span>`};
+const durBadge=b=>{const d=DURUM[durumOf(b)];return `<div class="dur ${d.k}">${d.ad}</div>`};
 function durPick(px,cur){cur=DURUM[cur]?cur:'devam';return `<input type="hidden" id="${px}_durum" value="${cur}"><div class="dsel" id="${px}_dsel">${Object.entries(DURUM).map(([k,d])=>`<button type="button" class="chip ${k===cur?'on':''}" data-act="durT" data-px="${px}" data-k="${k}">${d.ad}</button>`).join('')}</div>`}
 const contList=()=>S.books.filter(b=>{const p=S.prog[b.id];return p&&!p.bitti&&(p.saniye>5||p.bolum>0)}).sort((a,b)=>S.prog[b.id].t-S.prog[a.id].t);
 function items(){const q=S.q.toLocaleLowerCase('tr').trim();
@@ -633,7 +633,7 @@ function vHome(){
   return hero+`<div class="seg"><button class="${d?'':'on'}" data-act="htab" data-k="hepsi">Tümü · ${S.books.length}</button><button class="${d?'on':''}" data-act="htab" data-k="dev">Devam et · ${contList().length}</button></div>`
    +(tl.length?`<div class="filters">${['',...tl].map(x=>`<button class="${(S.tur||'')===x?'on':''}" data-act="tur" data-k="${esc(x)}">${x?esc(x):'Hepsi'}</button>`).join('')}</div>`:'')
    +`<div class="search">${I.search}<input data-inp="q" placeholder="Kitap veya yazar ara" value="${esc(S.q)}"></div><div id="items">${items()}</div><div class="foot">© ${new Date().getFullYear()} SesliNovel · <a href="#/kvkk">KVKK Aydınlatma Metni</a></div>`}
-const libCard=b=>{const p=S.prog[b.id],o=S.oku[b.id];return `<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}${durBadge(b)}${S.fav.has(b.id)?'<span class="fb">❤</span>':''}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${lbar(b)}<div class="m">${p&&p.bitti?'<span>✓ Bitti</span>':p?`<span>${I.head}${p.bolum+1}</span>`:''}${o?`<span>${I.book}${o.i+1}</span>`:''}</div></button>`};
+const libCard=b=>{const p=S.prog[b.id],o=S.oku[b.id];return `<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}${S.fav.has(b.id)?'<span class="fb">❤</span>':''}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}${lbar(b)}<div class="m">${p&&p.bitti?'<span>✓ Bitti</span>':p?`<span>${I.head}${p.bolum+1}</span>`:''}${o?`<span>${I.book}${o.i+1}</span>`:''}</div></button>`};
 function vLib(){
   if(!S.me)return needLogin();const tab=S.ltab||'fav';
   const last=b=>Math.max((S.prog[b.id]||{}).t||0,(S.oku[b.id]||{}).t||0);
