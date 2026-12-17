@@ -322,7 +322,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .wk i{width:100%;min-height:4px;border-radius:8px 8px 3px 3px;background:var(--bub)}
 .wk em{height:16px;font-style:normal;font-size:11px;color:var(--mu);font-variant-numeric:tabular-nums}
 .wk span{margin-top:6px;font-size:11.5px;color:var(--mu)}
-.libhd{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 0 16px;padding:18px 8px;text-align:center;border-radius:22px;background:linear-gradient(135deg,#12484C,#0E2931);border:1px solid var(--line);color:#EEEDE0}
+.libhd{display:grid;grid-template-columns:repeat(4,1fr);margin:8px 0 16px;padding:18px 8px;text-align:center;border-radius:22px;background:linear-gradient(135deg,#12484C,#0E2931);border:1px solid var(--line);color:#EEEDE0}
 .libhd div+div{border-left:1px solid rgba(255,255,255,.1)}
 .libhd b{display:block;font:600 28px/1.1 var(--serif);color:#7CC8C4}
 .libhd span{font-size:12.5px;opacity:.75}
@@ -431,6 +431,19 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 }
 
 .dtitle{display:none}
+.hbell{position:relative;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:var(--ink2);margin-right:2px}
+.hbell svg{width:23px;height:23px}.hbell:hover{background:var(--fill)}.hbell[hidden]{display:none}
+.hbell b{position:absolute;top:5px;right:4px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--ac);color:#fff;font:800 10.5px/17px var(--sans);text-align:center;box-shadow:0 0 0 2px var(--bg)}
+header.sub .hbell{display:none}
+.nt{display:flex;gap:12px;align-items:flex-start;width:100%;padding:12px 0;border-top:1px solid var(--line);text-align:left}
+.nt:first-of-type{border-top:0}.nt .cv{width:40px!important;height:60px!important;font-size:6px!important}
+.nt .bd{flex:1;min-width:0}.nt .bd b{display:block;font-size:14.5px;font-weight:600;line-height:1.35}.nt .bd span{display:block;font-size:13.5px;color:var(--ink2);margin-top:2px;overflow-wrap:anywhere}.nt .bd small{display:block;font-size:12px;color:var(--mu);margin-top:4px}
+.nt.un .bd b:after{content:"";display:inline-block;width:8px;height:8px;margin-left:7px;border-radius:50%;background:var(--ac);vertical-align:middle}
+.flw.on{background:var(--bub-soft);color:var(--act)}
+.slo{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:2px 0 14px}.slo[hidden]{display:none}
+.tgl{position:relative;flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);transition:background .2s}
+.tgl:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.tgl.on{background:var(--ac)}.tgl.on:after{transform:translateX(18px)}
 .dur{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--dc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dur:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 .dur.dv{--dc:#5fc48a}.dur.tm{--dc:var(--act)}.dur.br{--dc:#EE8450}
@@ -510,7 +523,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 </style>
 </head>
 <body>
-<header id="hdr"><div class="hrow"><button class="back hide" id="hBack" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><h1 id="ttl"></h1><button class="hbtn" id="hAct" data-act="newBook"></button></div></header>
+<header id="hdr"><div class="hrow"><button class="back hide" id="hBack" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Geri</button><h1 id="ttl"></h1><button class="hbell" id="hBell" data-act="notifs" aria-label="Bildirimler" hidden></button><button class="hbtn" id="hAct" data-act="newBook"></button></div></header>
 <main id="view"></main>
 <button class="mini" id="mini" hidden data-act="openPlayer"><span id="miniCv"></span><span class="bd"><b id="miniT"></b><span id="miniS"></span></span><span class="pp" id="miniBtn" data-act="toggle"></span><span class="wv pg" id="miniPg"></span></button>
 <nav class="tabs" id="tabs"></nav>
@@ -541,6 +554,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 const AYAR={URL:"https://pnnukgjkthoiqbutxsuu.supabase.co",KEY:"sb_publishable_aM1geHHmhjKoHpFOOs9Z1Q_MVOAV7MT",ADMIN:"erenats13@gmail.com",SORUMLU:"SesliNovel",ILETISIM:"",KVKK_TARIH:"16 Aralık 2026"};
 const BUCKET='sesli-kitaplar';
 const I={
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1112 0c0 4.5 1.8 6.5 2.5 7.2.3.3.1.8-.3.8H3.8c-.4 0-.6-.5-.3-.8C4.2 15.5 6 13.5 6 9z"/><path d="M10 20.5a2.2 2.2 0 004 0"/></svg>',
+  bellOn:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1112 0c0 4.5 1.8 6.5 2.5 7.2.3.3.1.8-.3.8H3.8c-.4 0-.6-.5-.3-.8C4.2 15.5 6 13.5 6 9z"/><path d="M10 20.5a2.2 2.2 0 004 0" fill="none"/></svg>',
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5A1.5 1.5 0 014.5 4H9a3 3 0 013 3v13a2.5 2.5 0 00-2.5-2.5H4.5A1.5 1.5 0 013 16z"/><path d="M21 5.5A1.5 1.5 0 0019.5 4H15a3 3 0 00-3 3v13a2.5 2.5 0 012.5-2.5h5A1.5 1.5 0 0021 16z"/></svg>',
   trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>',
   msg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1.1-4.6A8 8 0 1121 12z"/></svg>',
@@ -609,10 +624,10 @@ async function loadBooks(){
   S.loaded=true}
 async function loadMine(){
   try{S.prog=JSON.parse(localStorage.getItem('sn.prog')||'{}')}catch(e){S.prog={}}
-  S.fav=new Set();S.days={};S.rd={};S.dbErr='';if(!S.me)return;const id=S.me.id;
+  S.fav=new Set();S.takip={};S.nt=[];S.days={};S.rd={};S.dbErr='';if(!S.me)return;const id=S.me.id;
   const[a,f,d]=await Promise.all([sb.from('dinleme').select('*').eq('user_id',id),sb.from('sn_favori').select('kitap_id').eq('user_id',id),sb.from('sn_gunluk').select('gun,saniye,okuma').eq('user_id',id).order('gun',{ascending:false}).limit(400)]);
   (a.data||[]).forEach(r=>S.prog[r.kitap_id]={bolum:r.bolum,saniye:r.saniye,bitti:r.bitti,t:+new Date(r.updated_at)});
-  S.fav=new Set((f.data||[]).map(r=>r.kitap_id));try{const o=await sb.from('sn_okur').select('kitap_id').eq('user_id',id);S.myRd=new Set((o.data||[]).map(x=>x.kitap_id))}catch(e){}(d.data||[]).forEach(r=>{S.days[r.gun]=r.saniye||0;S.rd[r.gun]=r.okuma||0});
+  S.fav=new Set((f.data||[]).map(r=>r.kitap_id));try{const tk=await sb.from('sn_takip').select('kitap_id,created_at').eq('user_id',id);S.takip={};(tk.data||[]).forEach(x=>S.takip[x.kitap_id]=x.created_at)}catch(e){S.takip={}}try{const o=await sb.from('sn_okur').select('kitap_id').eq('user_id',id);S.myRd=new Set((o.data||[]).map(x=>x.kitap_id))}catch(e){}(d.data||[]).forEach(r=>{S.days[r.gun]=r.saniye||0;S.rd[r.gun]=r.okuma||0});
   const er=f.error||d.error;if(er){S.dbErr=er.message;console.error(er)}}
 function misafirId(){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}
   if(!/^[a-z0-9-]{8,64}$/.test(m)){m=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));try{localStorage.setItem('sn.mid',m)}catch(e){}}return m}
@@ -626,13 +641,15 @@ function markReader(kid,tur){if(!kid)return;const d=tur==='d',o=tur==='o';
   if(!GRD.has(kid)){GRD.add(kid);S.okSay[kid]=(S.okSay[kid]||0)+1;try{localStorage.setItem('sn.mrd',JSON.stringify([...GRD]))}catch(e){}}
   sb.rpc('sn_misafir_okudu',{k:kid,m:misafirId(),c:cihaz(),d,o}).then(r=>{if(r.error)console.error(r.error)})}
 let setT;function saveSet(){try{localStorage.setItem('sn.oku',JSON.stringify(S.oku))}catch(e){}if(!S.me)return;clearTimeout(setT);
-  setT=setTimeout(()=>{sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{rs:RS,theme:localStorage.getItem('sn.theme')||'',goal:+localStorage.getItem('sn.goal')||30,rate:P.rate,oku:S.oku,acm:localStorage.getItem('sn.acm')==='1'},updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.error(r.error)})},900)}
+  setT=setTimeout(()=>{sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{rs:RS,theme:localStorage.getItem('sn.theme')||'',goal:+localStorage.getItem('sn.goal')||30,rate:P.rate,oku:S.oku,acm:localStorage.getItem('sn.acm')==='1',nseen:+localStorage.getItem('sn.nseen')||0,npush:localStorage.getItem('sn.npush')==='1'},updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.error(r.error)})},900)}
 async function loadSet(){if(!S.me)return;const{data}=await sb.from('sn_ayar').select('ayar').eq('user_id',S.me.id).maybeSingle();const a=data&&data.ayar;if(!a)return;
   if(a.rs){Object.assign(RS,a.rs);localStorage.setItem('sn.rs',JSON.stringify(RS))}
   if(a.theme!=null){localStorage.setItem('sn.theme',a.theme);document.documentElement.dataset.theme=a.theme}
   if(a.goal)localStorage.setItem('sn.goal',a.goal);
   if(a.rate){P.rate=Math.min(1.5,+a.rate);localStorage.setItem('sn.rate',P.rate)}
   if(a.acm!=null)localStorage.setItem('sn.acm',a.acm?'1':'0');
+  if(a.nseen&&a.nseen>(+localStorage.getItem('sn.nseen')||0))localStorage.setItem('sn.nseen',a.nseen);
+  if(a.npush!=null)localStorage.setItem('sn.npush',a.npush?'1':'0');
   if(a.oku)for(const k in a.oku)if(!S.oku[k]||(a.oku[k].t||0)>(S.oku[k].t||0))S.oku[k]=a.oku[k]}
 async function ensureProfile(u){const m=u.user_metadata||{};let{data}=await sb.from('profiller').select('*').eq('id',u.id).maybeSingle();
   if(!data){const r=await sb.from('profiller').upsert({id:u.id,ad:m.full_name||m.name||(u.email||'').split('@')[0],avatar:m.avatar_url||null}).select().single();data=r.data}
@@ -640,7 +657,7 @@ async function ensureProfile(u){const m=u.user_metadata||{};let{data}=await sb.f
   if(data&&!data.kullanici_adi){const base=(((u.email||'').split('@')[0]||'okur').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9_.]/g,'')||'okur').slice(0,14).padEnd(3,'0');
     for(let k=0;k<5;k++){const c=k?base+Math.floor(1000+Math.random()*9000):base;const r=await sb.from('profiller').update({kullanici_adi:c}).eq('id',u.id);if(!r.error){S.profile.kullanici_adi=c;break}}}}
 async function onUser(u){S.me=u||null;S.profile=null;if(u)try{await ensureProfile(u)}catch(e){}
-  if(u){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}if(m){const r=await sb.rpc('sn_misafir_birlestir',{m});if(!r.error){GRD.clear();try{localStorage.removeItem('sn.mrd')}catch(e){}}}}await loadMine();await loadSet();render()}
+  if(u){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}if(m){const r=await sb.rpc('sn_misafir_birlestir',{m});if(!r.error){GRD.clear();try{localStorage.removeItem('sn.mrd')}catch(e){}}}}await loadMine();await loadSet();render();loadNotifs()}
 function saveProg(id,bolum,saniye,bitti){S.prog[id]={bolum,saniye:Math.floor(saniye),bitti:!!bitti,t:Date.now()};
   try{localStorage.setItem('sn.prog',JSON.stringify(S.prog))}catch(e){}
   if(S.me)sb.from('dinleme').upsert({user_id:S.me.id,kitap_id:id,bolum,saniye:Math.floor(saniye),bitti:!!bitti,updated_at:new Date().toISOString()}).then(()=>{})}
@@ -656,7 +673,7 @@ function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(r.n==='kvkk'?'profil':sub?'ana':r.n)));
   $('#hdr').classList.toggle('sub',sub);$('#hBack').classList.toggle('hide',!sub);
   if(r.n==='ana'||!{kitaplik:1,profil:1}[r.n]&&!sub)$('#ttl').innerHTML=BRAND+'<span class="dtitle">Dinle</span>';else $('#ttl').textContent={kitaplik:'Kitaplığım',profil:'Profil',kvkk:'KVKK ve gizlilik'}[r.n]||'';
-  $('#hAct').innerHTML=r.n==='ana'&&isAdmin()?I.plus:'';
+  $('#hAct').innerHTML=r.n==='ana'&&isAdmin()?I.plus:'';drawBell();
   try{v.innerHTML=r.n==='kvkk'?vKvkk():sub?vBook(r.a):r.n==='kitaplik'?vLib():r.n==='profil'?vProf():vHome()}catch(e){console.error(e);v.innerHTML=`<div class="empty"><h3>Bir hata oluştu</h3><p>${esc(e.message)}</p></div>`}
   if(sub){const b=S.books.find(x=>x.id===r.a);if(b)$('#ttl').textContent=b.baslik}
   updateMini()}
@@ -702,11 +719,11 @@ const libCard=b=>{const p=S.prog[b.id],o=S.oku[b.id];return `<button class="gi" 
 function vLib(){
   if(!S.me)return needLogin();const tab=S.ltab||'fav';
   const last=b=>Math.max((S.prog[b.id]||{}).t||0,(S.oku[b.id]||{}).t||0);
-  const L={fav:S.books.filter(b=>S.fav.has(b.id)),his:S.books.filter(b=>S.prog[b.id]||S.oku[b.id]).sort((a,b)=>last(b)-last(a)),done:S.books.filter(b=>S.prog[b.id]&&S.prog[b.id].bitti)};
-  const E={fav:['Favorin yok','Kitap sayfasındaki ❤️ ile favorilerine ekle.'],his:['Henüz bir şey dinlemedin','Dinlediğin ve okuduğun kitaplar burada birikir.'],done:['Bitirdiğin kitap yok','Bir kitabı sonuna kadar dinleyince burada görünür.']}[tab];
-  const seg=`<div class="seg">${[['fav','Favoriler'],['his','Geçmiş'],['done','Bitenler']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-act="ltab" data-k="${k}">${n}</button>`).join('')}</div>`;
-  const body=L[tab].length?`<div class="grid">${L[tab].map(libCard).join('')}</div>`:`<div class="empty">${tab==='fav'?I.heartO:I.lib}<h3>${E[0]}</h3><p>${E[1]}</p><button class="btn pri" data-act="goHome">Kitaplara göz at</button></div>`;
-  return `<div class="libhd"><div><b>${L.fav.length}</b><span>Favori</span></div><div><b>${L.his.length}</b><span>Geçmiş</span></div><div><b>${L.done.length}</b><span>Biten</span></div></div>`
+  const L={tak:S.books.filter(b=>S.takip&&S.takip[b.id]),fav:S.books.filter(b=>S.fav.has(b.id)),his:S.books.filter(b=>S.prog[b.id]||S.oku[b.id]).sort((a,b)=>last(b)-last(a)),done:S.books.filter(b=>S.prog[b.id]&&S.prog[b.id].bitti)};
+  const E={tak:['Takip ettiğin seri yok','Kitap sayfasındaki zil ile takip et, yeni bölüm gelince haber verelim.'],fav:['Favorin yok','Kitap sayfasındaki ❤️ ile favorilerine ekle.'],his:['Henüz bir şey dinlemedin','Dinlediğin ve okuduğun kitaplar burada birikir.'],done:['Bitirdiğin kitap yok','Bir kitabı sonuna kadar dinleyince burada görünür.']}[tab];
+  const seg=`<div class="seg">${[['fav','Favoriler'],['tak','Takip'],['his','Geçmiş'],['done','Bitenler']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-act="ltab" data-k="${k}">${n}</button>`).join('')}</div>`;
+  const body=L[tab].length?`<div class="grid">${L[tab].map(libCard).join('')}</div>`:`<div class="empty">${tab==='fav'?I.heartO:tab==='tak'?I.bell:I.lib}<h3>${E[0]}</h3><p>${E[1]}</p><button class="btn pri" data-act="goHome">Kitaplara göz at</button></div>`;
+  return `<div class="libhd"><div><b>${L.fav.length}</b><span>Favori</span></div><div><b>${L.tak.length}</b><span>Takip</span></div><div><b>${L.his.length}</b><span>Geçmiş</span></div><div><b>${L.done.length}</b><span>Biten</span></div></div>`
    +(S.dbErr?`<p class="small" style="color:var(--red)">Kayıtlar okunamadı (${esc(S.dbErr)}). Supabase'de kurulum SQL'ini çalıştır.</p>`:'')+seg+body}
 const chTitle=(c,i)=>{const s=(c.baslik||'').trim(),r=s.replace(/^\d+\s*[.\-:)]?\s*(b[öo]l[üu]m|chapter)?\s*[.\-:]?\s*/i,'').trim();return r&&r!==s&&/^\d/.test(s)?r:(s||'Bölüm '+(i+1))};
 function chRow(b,i,p){const c=b.bolumler[i],id=b.id,ttl=esc(chTitle(c,i));
@@ -733,7 +750,7 @@ function vBook(id){
   const hak=`<div class="group"><div class="gh">Hakkında</div><div class="gb"><div class="desc">${esc(b.aciklama||'Açıklama yok.')}</div>${turs(b).length?`<div class="tgs">${turs(b).map(x=>`<span class="tg">${esc(x)}</span>`).join('')}</div>`:''}<div class="small muted" style="margin-top:10px">${[b.seslendiren?'Seslendiren: '+b.seslendiren:'',tot?fmtDur(tot)+' ses':''].filter(Boolean).map(esc).join(' · ')}</div>${adm?`<button class="btn sm" style="margin-top:14px" data-act="editBook" data-id="${id}">Hakkında kısmını düzenle</button>`:''}</div></div>`;
   const yon=`<div class="group"><div class="gh">Bölüm ekle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="txtForm" data-id="${id}">Metin bölümü</button><button class="btn sm" data-act="pickAudio" data-id="${id}">Ses dosyaları</button><button class="btn sm" data-act="pickEpub" data-id="${id}">EPUB metni eşleştir</button></div></div><div class="group"><div class="gh">EPUB / metin temizle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm red" style="width:100%" data-act="wipeTxt" data-id="${id}">EPUB'den gelen her şeyi sil</button><button class="btn sm red" data-act="delTxtCh" data-id="${id}">Sadece metni olan bölümleri sil</button><button class="btn sm red" data-act="clrTxt" data-id="${id}">Bölümlerdeki metinleri temizle</button></div><div class="gb small muted" style="padding-top:0">İlki, EPUB'den ayrı bölüm olarak gelenleri siler. İkincisi, sesli bölümlere eşleşen metinleri siler; sesler kalır.</div></div><div class="group"><div class="gh">Kitap</div><div class="gb row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="editBook" data-id="${id}">Bilgileri düzenle</button><button class="btn sm red" data-act="delBook" data-id="${id}">Kitabı sil</button></div></div>`;
   return `<div class="bgrad" style="--c:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}"><div class="dh">${cover(b,150)}<div><h2>${esc(b.baslik)}</h2><div class="au">${esc(b.yazar||'')}</div><div class="stats"><span class="stat sdur ${DURUM[durumOf(b)].k}"><i></i>${DURUM[durumOf(b)].ad}</span>${adm?`<button class="stat" data-act="readers" data-id="${id}" title="Okurları gör">${I.users}${S.okSay[id]||0} okur</button>`:`<span class="stat">${I.users}${S.okSay[id]||0} okur</span>`}<span class="stat">${I.list}${b.bolumler.length} bölüm</span>${tot?`<span class="stat">${I.clock}${fmtDur(tot)}</span>`:''}</div></div></div></div>
-  <div class="row" style="margin:16px 0 14px;gap:8px"><button class="btn pri" style="flex:1" data-act="playB" data-id="${id}">${I.play.replace('<svg','<svg width="18" height="18"')} ${devam?'Devam et · Bölüm '+(p.bolum+1):'Dinle'}</button><button class="btn" data-act="fav" data-id="${id}" aria-label="Favori">${S.fav.has(id)?I.heart:I.heartO}</button>${b.bolumler.some(c=>S.txt.has(c.id))?`<button class="btn" data-act="readB" data-id="${id}" aria-label="Oku">${I.book}</button>`:''}</div>
+  <div class="row" style="margin:16px 0 14px;gap:8px"><button class="btn pri" style="flex:1" data-act="playB" data-id="${id}">${I.play.replace('<svg','<svg width="18" height="18"')} ${devam?'Devam et · Bölüm '+(p.bolum+1):'Dinle'}</button><button class="btn flw ${S.takip&&S.takip[id]?'on':''}" data-act="follow" data-id="${id}" aria-label="${S.takip&&S.takip[id]?'Takibi bırak':'Takip et'}" title="${S.takip&&S.takip[id]?'Takip ediliyor':'Yeni bölümlerden haberdar ol'}">${S.takip&&S.takip[id]?I.bellOn:I.bell}</button><button class="btn" data-act="fav" data-id="${id}" aria-label="Favori">${S.fav.has(id)?I.heart:I.heartO}</button>${b.bolumler.some(c=>S.txt.has(c.id))?`<button class="btn" data-act="readB" data-id="${id}" aria-label="Oku">${I.book}</button>`:''}</div>
   ${seg}${S.busy?`<div class="loading"><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?bol:tab==='hak'?hak:yon}`}
 const DN=['Pz','Pt','Sa','Ça','Pe','Cu','Ct'];
 const dayRows=n=>{const d=new Date(),o=[];for(let i=0;i<n;i++){o.push({d:new Date(d),s:dtot(gun(d)),a:S.days[gun(d)]||0,o:S.rd[gun(d)]||0});d.setDate(d.getDate()-1)}return o};
@@ -746,6 +763,33 @@ function drawReaders(){const D=S.rdData;if(!D)return;const tab=S.rdTab||'hep';
    <div class="seg">${[['hep','Tümü · '+all.length],['uye','Üyeler · '+D.uy.length],['mis','Misafirler · '+D.mi.length]].map(([k,n])=>`<button class="${tab===k?'on':''}" data-act="rdTab" data-k="${k}">${n}</button>`).join('')}</div>`
    +(D.gErr?`<p class="small" style="color:var(--red)">Misafirler okunamadı: ${esc(D.gErr)}. Kurulum SQL'ini çalıştır.</p>`:'')
    +(L.length?L.map(row).join(''):'<p class="muted small" style="text-align:center;padding:20px 0">Bu listede kimse yok.</p>'),'stat','Okurlar')}
+const nSeen=()=>+localStorage.getItem('sn.nseen')||0;
+const unread=()=>(S.nt||[]).filter(n=>n.t>nSeen()).length;
+function drawBell(){const el=$('#hBell');if(!el)return;const r=R(),show=!!S.me&&!['kitap','kvkk'].includes(r.n);el.hidden=!show;if(!show)return;const u=unread();el.innerHTML=I.bell+(u?`<b>${u>9?'9+':u}</b>`:'')}
+let ntBusy=false,ntKnown=new Set();
+async function loadNotifs(){if(!S.me||ntBusy)return;ntBusy=true;const me=S.me.id,since=new Date(Date.now()-14*864e5).toISOString(),out=[];
+  try{const ids=Object.keys(S.takip||{});
+    if(ids.length){const r=await sb.from('sesli_bolumler').select('id,kitap_id,baslik,sira,created_at').in('kitap_id',ids).gt('created_at',since).order('created_at',{ascending:false}).limit(200);
+      if(!r.error){const g={};(r.data||[]).forEach(c=>{const k=String(c.kitap_id);if(!S.takip[k]||new Date(c.created_at)<new Date(S.takip[k]))return;(g[k]=g[k]||[]).push(c)});
+        for(const k in g){const b=S.books.find(x=>x.id===k);if(!b)continue;const L=g[k],top=L[0],i=b.bolumler.findIndex(x=>x.id===top.id);
+          out.push({id:'c'+k+top.id,k:'ch',t:+new Date(top.created_at),b:k,i,title:`${b.baslik}: ${L.length>1?L.length+' yeni bölüm':'yeni bölüm'}`,body:chTitle(top,i<0?0:i)})}}}
+    const mine=await sb.from('sn_yorum').select('id,ust_id').eq('user_id',me).limit(1000);
+    if(!mine.error&&(mine.data||[]).length){const th=[...new Set(mine.data.map(x=>x.ust_id||x.id))].slice(0,300);
+      const rp=await sb.from('sn_yorum').select('id,kitap_id,bolum_id,parag,metin,created_at,user_id,ust_id').in('ust_id',th).neq('user_id',me).gt('created_at',since).order('created_at',{ascending:false}).limit(40);
+      if(!rp.error){const need=[...new Set((rp.data||[]).map(x=>x.user_id))].filter(u=>!PROFS[u]);
+        if(need.length){const q=await sb.from('profiller').select('id,ad,avatar,kullanici_adi').in('id',need);(q.data||[]).forEach(x=>PROFS[x.id]=x)}
+        (rp.data||[]).forEach(x=>{const b=S.books.find(y=>y.id===String(x.kitap_id));const i=b?b.bolumler.findIndex(c=>c.id===x.bolum_id):-1;const pr=PROFS[x.user_id]||{};
+          out.push({id:'r'+x.id,k:'rep',t:+new Date(x.created_at),b:b&&b.id,i,u:x.user_id,title:`${pr.ad||'Bir okur'} yorumuna yanıt verdi`,body:x.metin.length>120?x.metin.slice(0,120)+'…':x.metin,where:b?`${b.baslik}${i>=0?' · '+(i+1)+'. bölüm':''}`:''})})}}
+  }catch(e){console.error(e)}
+  out.sort((a,b)=>b.t-a.t);const fresh=out.filter(n=>n.t>nSeen()&&!ntKnown.has(n.id));
+  if(ntKnown.size&&fresh.length&&document.hidden&&localStorage.getItem('sn.npush')==='1'&&'Notification' in window&&Notification.permission==='granted'){
+    try{const n=fresh[0];new Notification(n.title,{body:n.body,icon:'/icon-192.png',tag:n.id})}catch(e){}}
+  out.forEach(n=>ntKnown.add(n.id));S.nt=out;ntBusy=false;drawBell();if(S.sheet==='notifs')drawNotifs()}
+setInterval(()=>{if(S.me)loadNotifs()},5*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.me)loadNotifs()});
+function drawNotifs(){const seen=S.nseenOpen||nSeen(),L=S.nt||[];
+  sheet(L.length?L.map(n=>{const b=n.b&&S.books.find(x=>x.id===n.b);return `<button class="nt ${n.t>seen?'un':''}" data-act="ntGo" data-id="${esc(n.id)}">${n.k==='rep'?av(PROFS[n.u]||{},40):b?cover(b,40):''}<span class="bd"><b>${esc(n.title)}</b><span>${esc(n.body||'')}</span><small>${n.where?esc(n.where)+' · ':''}${ago(n.t)}</small></span></button>`}).join('')
+    :`<div class="empty" style="padding:30px 10px">${I.bell}<h3>Bildirim yok</h3><p>Takip ettiğin serilere yeni bölüm gelince ve yorumlarına yanıt yazılınca burada görürsün.</p></div>`,'notifs','Bildirimler')}
 function vKvkk(){const c=esc(AYAR.ILETISIM),s=esc(AYAR.SORUMLU);
   return `<article class="kv"><h2 class="sec" style="margin-top:8px">KVKK Aydınlatma Metni</h2>
   <p class="lead">${s} olarak kişisel verilerini 6698 sayılı Kişisel Verilerin Korunması Kanunu'na ("KVKK") uygun şekilde işliyoruz. Bu metin hangi verileri, neden ve nasıl işlediğimizi anlatır.</p>
@@ -753,7 +797,7 @@ function vKvkk(){const c=esc(AYAR.ILETISIM),s=esc(AYAR.SORUMLU);
   <h3>2. İşlediğimiz veriler</h3><ul>
   <li><b>Kimlik ve profil:</b> görünen ad, kullanıcı adı, profil fotoğrafı, hakkında yazısı.</li>
   <li><b>İletişim:</b> e-posta adresi (giriş için).</li>
-  <li><b>Kullanım:</b> dinleme ve okuma ilerlemen, günlük dinleme ve okuma süresi, günlük hedefin, favorilerin, okuduğun kitaplar.</li>
+  <li><b>Kullanım:</b> dinleme ve okuma ilerlemen, günlük dinleme ve okuma süresi, günlük hedefin, favorilerin, takip ettiğin seriler, okuduğun kitaplar.</li>
   <li><b>Paylaşımların:</b> yorumların, yanıtların, beğenilerin ve bölüm tepkilerin.</li>
   <li><b>Tercihler:</b> tema, okuma ayarları, oynatma hızı.</li>
   <li><b>Teknik:</b> oturum bilgisi ve tarayıcında saklanan ayarlar.</li>
@@ -793,7 +837,7 @@ function vProf(){
   <div class="tiles"><button class="tile" data-act="stat" data-k="time"><b>${fmtDur(tot)}</b><span>Toplam dinleme + okuma</span></button><button class="tile" data-act="stat" data-k="week"><b>${fmtDur(wsum)}</b><span>Bu hafta</span></button><button class="tile" data-act="stat" data-k="heard"><b>${mine.length}</b><span>Dinlenen kitap</span></button><button class="tile" data-act="stat" data-k="done"><b>${done}</b><span>Bitirilen</span></button></div>
   <div class="group"><div class="gh">Son 7 gün (dakika)</div><div class="gb"><div class="wk">${wk.map(x=>`<div><em>${x.s?Math.round(x.s/60):''}</em><i style="height:${Math.max(3,x.s/mx*88)}%;${x.s?'':'background:var(--fill)'}"></i><span>${DN[x.d.getDay()]}</span></div>`).join('')}</div></div></div>
   ${hist.length?`<h2 class="sec">Son dinlediklerim</h2><div class="list">${hist.map(lrow).join('')}</div>`:''}
-  <div class="group"><div class="gh">Ayarlar</div><div class="gb"><label class="f" style="margin-top:0">Tema</label><div class="seg" style="margin:4px 0 12px">${[['','Sistem'],['light','Açık'],['dark','Koyu']].map(([v,n])=>`<button class="${th===v?'on':''}" data-act="theme" data-v="${v}">${n}</button>`).join('')}</div><label class="f">Oynatma hızı</label><div class="seg" style="margin:4px 0 0">${[0.75,1,1.25,1.5].map(v=>`<button class="${P.rate===v?'on':''}" data-act="defRate" data-v="${v}">${v}×</button>`).join('')}</div></div></div><div class="group"><div class="gh">Gizlilik ve KVKK</div><div class="gb" style="padding-top:4px;padding-bottom:4px"><button class="prow" onclick="go('#/kvkk')">${I.shield}<span>KVKK Aydınlatma Metni</span>${I.chev}</button><button class="prow" data-act="myData">${I.list}<span>Verilerimi indir</span>${I.chev}</button><button class="prow red" data-act="delAcc">${I.trash}<span>Hesabımı ve verilerimi sil</span></button></div></div>
+  <div class="group"><div class="gh">Ayarlar</div><div class="gb"><label class="f" style="margin-top:0">Tema</label><div class="seg" style="margin:4px 0 12px">${[['','Sistem'],['light','Açık'],['dark','Koyu']].map(([v,n])=>`<button class="${th===v?'on':''}" data-act="theme" data-v="${v}">${n}</button>`).join('')}</div><label class="f">Oynatma hızı</label><div class="seg" style="margin:4px 0 0">${[0.75,1,1.25,1.5].map(v=>`<button class="${P.rate===v?'on':''}" data-act="defRate" data-v="${v}">${v}×</button>`).join('')}</div>${'Notification' in window?`<div class="row" style="justify-content:space-between;margin-top:16px"><div><b style="font-size:14.5px">Tarayıcı bildirimleri</b><div class="small muted">Site açıkken arka plandaysa yeni bölüm ve yanıt için bildirim gösterir.</div></div><button class="tgl ${localStorage.getItem('sn.npush')==='1'&&Notification.permission==='granted'?'on':''}" data-act="npush" aria-label="Tarayıcı bildirimleri"></button></div>`:''}</div></div><div class="group"><div class="gh">Gizlilik ve KVKK</div><div class="gb" style="padding-top:4px;padding-bottom:4px"><button class="prow" onclick="go('#/kvkk')">${I.shield}<span>KVKK Aydınlatma Metni</span>${I.chev}</button><button class="prow" data-act="myData">${I.list}<span>Verilerimi indir</span>${I.chev}</button><button class="prow red" data-act="delAcc">${I.trash}<span>Hesabımı ve verilerimi sil</span></button></div></div>
   ${isAdmin()?`<div class="adm">${I.shield} Yönetici</div><div class="group" style="margin-top:8px"><div class="gb"><button class="btn sm full" data-act="dbtest">Veritabanı bağlantısını kontrol et</button></div></div>`:''}`}
 
 /* ---------- alt sayfa, giriş ---------- */
@@ -867,10 +911,10 @@ function splitText(t){const out=[];t.split(/\n+/).forEach(p=>{(p.match(/[^.!?…
 function stopAll(){au.pause();speechSynthesis.cancel();P.playing=false}
 function persist(){if(!P.id||P.done)return;saveProg(P.id,P.ch,P.mode==='a'?(au.currentTime||0):P.ci,false);flush()}
 const audIdx=(b,from,d=1)=>{for(let i=from;i>=0&&i<b.bolumler.length;i+=d)if(b.bolumler[i].dosya_url)return i;return -1};
-function loadCh(b,ch,st){const c=b.bolumler[ch];P.id=b.id;P.ch=ch;P.mode='a';P.adv=false;P.done=false;P.outro=false;au.onerror=null;P.playing=false;
+function loadCh(b,ch,st,noPlay){const c=b.bolumler[ch];P.id=b.id;P.ch=ch;P.mode='a';P.adv=false;P.done=false;P.outro=false;au.onerror=null;P.playing=false;
   au.onloadedmetadata=()=>{au.playbackRate=P.rate;if(st&&st<au.duration-3)au.currentTime=st;posState()};
   au.src=c.dosya_url;au.playbackRate=P.rate;
-  const pr=au.play();if(pr&&pr.then)pr.then(()=>{P.wait=false}).catch(()=>{P.wait=true;if(!document.hidden)toast('Oynatmak için tekrar dokun')});
+  const pr=noPlay?null:au.play();if(pr&&pr.then)pr.then(()=>{P.wait=false}).catch(()=>{P.wait=true;if(!document.hidden)toast('Oynatmak için tekrar dokun')});
   mediaMeta(b,c);updateMini();if(S.sheet==='player')openPlayer();else refreshPlayer()}
 async function playB(id,ch,fromStart){
   const b=S.books.find(x=>x.id===id);if(!b)return;
@@ -895,6 +939,8 @@ function playOutro(b){const k=durumOf(b),d=DURUM[k];P.outro=true;P.outroK=k;
   toast(d.m);updateMini();refreshPlayer()}
 function ended(){if(P.outro){P.outro=false;au.onerror=null;try{navigator.mediaSession.playbackState='paused'}catch(e){}updateMini();refreshPlayer();return}
   if(P.adv)return;P.adv=true;const b=S.books.find(x=>x.id===P.id);if(!b)return;
+  if(P.sleepM==='ch'){P.sleepM=0;const n=audIdx(b,P.ch+1,1);
+    if(n>=0){saveProg(b.id,n,0,false);flush();loadCh(b,n,0,true);toast('Bölüm bitti. Uyku zamanlayıcısı durdurdu, kaldığın yerden devam edersin');try{navigator.mediaSession.playbackState='paused'}catch(e){}return}}
   if(stepCh(1))return;
   P.done=true;const k=durumOf(b);
   if(k==='devam')saveProg(b.id,P.ch+1,0,false);else saveProg(b.id,0,0,true);
@@ -933,6 +979,7 @@ function openPlayer(){const b=S.books.find(x=>x.id===P.id);if(!b)return;
   <div class="seekw"><i class="wt"></i><i class="wv" id="plWave"></i><i class="knob" id="plKnob"></i><input type="range" id="plSeek" min="0" max="1000" value="0" data-inp="seek" aria-label="Konum"></div><div class="times"><span id="plC">0:00</span><span id="plR"></span></div>
   <div class="ctl"><button class="skp" data-act="skip" data-s="-15">${I.rew}<em>15</em></button><button class="big" data-act="toggle" id="plBtn"></button><button class="skp" data-act="skip" data-s="30">${I.ffw}<em>30</em></button></div>
   <div class="row" style="justify-content:center;gap:8px"><button class="chip2" data-act="rate" id="plRate">${P.rate}×</button><button class="chip2" data-act="sleep" id="plSleep">Uyku</button></div>
+  <div class="slo" id="slOpts" hidden>${[['0','Kapalı'],['15','15 dk'],['30','30 dk'],['45','45 dk'],['60','60 dk'],['ch','Bölüm bitince']].map(([v,n])=>`<button class="chip" data-act="slo" data-v="${v}">${n}</button>`).join('')}</div>
   ${S.txt.has(b.bolumler[P.ch]&&b.bolumler[P.ch].id)?`<div class="row" style="justify-content:center;margin-top:14px"><button class="btn sm" data-act="read" data-id="${b.id}" data-i="${P.ch}">${I.book} Metni tam ekran oku</button></div>`:''}
   <div id="acm" style="text-align:left"></div>
   <div style="text-align:left;margin-top:14px">${b.bolumler.map((c,i)=>!c.dosya_url?'':`<button class="ch ${i===P.ch?'on':''}" data-act="playCh" data-id="${b.id}" data-i="${i}"><span class="n">${i+1}</span><span>${esc(c.baslik||'Bölüm '+(i+1))}</span><small>${c.sure?fmtT(c.sure):''}</small></button>`).join('')}</div></div>`,'player','Şimdi çalıyor','Küçült');refreshPlayer();hl();loadAcm()}
@@ -940,7 +987,7 @@ function refreshPlayer(light){if(S.sheet!=='player')return;const b=S.books.find(
   if(s&&document.activeElement!==s)s.value=frac()*1000;{const f=(s?s.value/1000:frac())*100,wv=$('#plWave'),kn=$('#plKnob');if(wv){wv.style.width=f+'%';wv.classList.toggle('on',isPlaying())}if(kn)kn.style.left=f+'%'}
   $('#plC').textContent=P.mode==='a'?fmtT(au.currentTime):`%${Math.round(frac()*100)}`;$('#plR').textContent=P.mode==='a'?'-'+fmtT((au.duration||0)-au.currentTime):'tarayıcı sesi';
   if(light)return;$('#plBtn').innerHTML=isPlaying()?I.pause:I.play;$('#plCh').textContent=`Bölüm ${P.ch+1} / ${b.bolumler.length}`;
-  $('#plSleep').textContent=P.sleepAt?`Uyku · ${Math.max(1,Math.round((P.sleepAt-Date.now())/60000))} dk`:'Uyku'}
+  $('#plSleep').textContent=P.sleepM==='ch'?'Uyku · bölüm sonu':P.sleepAt?`Uyku · ${Math.max(1,Math.round((P.sleepAt-Date.now())/60000))} dk`:'Uyku'}
 
 /* ---------- olaylar ---------- */
 const REA=['❤️','😂','😮','😢','🔥','👏'],CM={},RX={};let RP=-1;
@@ -1021,8 +1068,7 @@ const A={
   openPlayer:()=>openPlayer(),toggle:()=>toggle(),
   skip:el=>skip(+el.dataset.s),
   rate:el=>{const r=[0.75,1,1.25,1.5];P.rate=r[(r.indexOf(P.rate)+1)%r.length];au.playbackRate=P.rate;localStorage.setItem('sn.rate',P.rate);saveSet();el.textContent=P.rate+'×';if(P.mode==='t'&&P.playing)speak()},
-  sleep:()=>{clearTimeout(P.sleepT);const o=[15,30,45,60,0],m=o[(o.indexOf(P.sleepM||0)+1)%o.length]||0;P.sleepM=m;
-    if(m){P.sleepAt=Date.now()+m*6e4;P.sleepT=setTimeout(()=>{if(isPlaying())toggle();P.sleepAt=0;P.sleepM=0;refreshPlayer()},m*6e4);toast(`${m} dakika sonra duracak`)}else{P.sleepAt=0;toast('Uyku zamanlayıcısı kapandı')}refreshPlayer()},
+  sleep:()=>{const o=$('#slOpts');if(o){o.hidden=!o.hidden;if(!o.hidden)o.querySelectorAll('button').forEach(x=>x.classList.toggle('on',String(P.sleepM||0)===x.dataset.v))}},
   fav:async el=>{if(!S.me){openLogin();return}const id=el.dataset.id,had=S.fav.has(id);
     had?S.fav.delete(id):S.fav.add(id);render();
     const{error}=await(had?sb.from('sn_favori').delete().eq('user_id',S.me.id).eq('kitap_id',id):sb.from('sn_favori').insert({user_id:S.me.id,kitap_id:id}));
@@ -1033,7 +1079,7 @@ const A={
     if(!row.baslik){toast('Kitap adı boş olamaz');return}el.disabled=true;
     try{const cf=$('#e_cover').files[0];if(cf)row.kapak=await upload(`${id}/kapak-${Date.now().toString(36)}`,cf);const{error}=await sb.from('sesli_kitaplar').update(row).eq('id',id);if(error)throw error;await loadBooks();closeSheet();render();toast('Kaydedildi')}catch(e){fail(e);el.disabled=false}},
   dbtest:async()=>{if(!isAdmin())return;sheet('<div class="loading"><span class="spin"></span> Kontrol ediliyor…</div>','stat','Bağlantı kontrolü');
-    const T=[['sesli_kitaplar','id'],['sesli_bolumler','id,metin'],['dinleme','user_id'],['profiller','id'],['sn_favori','kitap_id'],['sn_gunluk','user_id,okuma'],['sn_ayar','user_id'],['sn_yorum','id,parag,ust_id'],['sn_tepki','tur'],['sn_yorum_begeni','yorum_id'],['sn_okur','kitap_id,dinledi,okudu'],['sn_misafir','misafir_id']],rows=[];
+    const T=[['sesli_kitaplar','id'],['sesli_bolumler','id,metin'],['dinleme','user_id'],['profiller','id'],['sn_favori','kitap_id'],['sn_gunluk','user_id,okuma'],['sn_ayar','user_id'],['sn_yorum','id,parag,ust_id'],['sn_tepki','tur'],['sn_yorum_begeni','yorum_id'],['sn_okur','kitap_id,dinledi,okudu'],['sn_misafir','misafir_id'],['sn_takip','kitap_id']],rows=[];
     for(const[tb,c] of T){const{error}=await sb.from(tb).select(c).limit(1);rows.push(`<div class="lrow"><span class="bd">${error?'❌':'✅'} ${tb}</span><span class="small" style="text-align:right;max-width:58%;color:${error?'var(--red)':'var(--mu)'}">${error?esc(error.message):'tamam'}</span></div>`)}
     if(S.me){const e2=(await sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{test:1,oku:S.oku},updated_at:new Date().toISOString()})).error;rows.push(`<div class="lrow"><span class="bd">${e2?'❌':'✅'} yazma izni</span><span class="small" style="text-align:right;max-width:58%;color:${e2?'var(--red)':'var(--mu)'}">${e2?esc(e2.message):'tamam'}</span></div>`)}
     sheet(rows.join('')+'<p class="small muted" style="margin-top:12px">❌ görünen satırlar için SQL dosyasını yeniden çalıştır ve mesajı bana yaz.</p>','stat','Bağlantı kontrolü')},
@@ -1041,7 +1087,7 @@ const A={
   tpT:el=>{const k=el.dataset.k,i=S.tsel.indexOf(k);if(i>=0)S.tsel.splice(i,1);else if(S.tsel.length<8)S.tsel.push(k);else toast('En fazla 8 tür seçebilirsin');tpSync()},
   tpAdd:()=>{const i=$('#tpIn');if(!i||!i.value.trim())return;tpAddVal(i.value);i.value='';i.focus()},
   myData:async()=>{if(!S.me)return;toast('Verilerin hazırlanıyor…');const id=S.me.id,out={olusturma:new Date().toISOString(),hesap:{id,email:S.me.email},profil:S.profile};
-    for(const[tb,col] of [['dinleme','user_id'],['sn_favori','user_id'],['sn_gunluk','user_id'],['sn_ayar','user_id'],['sn_yorum','user_id'],['sn_yorum_begeni','user_id'],['sn_tepki','user_id'],['sn_okur','user_id']]){const r=await sb.from(tb).select('*').eq(col,id).limit(10000);out[tb]=r.error?{hata:r.error.message}:r.data}
+    for(const[tb,col] of [['dinleme','user_id'],['sn_favori','user_id'],['sn_gunluk','user_id'],['sn_ayar','user_id'],['sn_yorum','user_id'],['sn_yorum_begeni','user_id'],['sn_tepki','user_id'],['sn_okur','user_id'],['sn_takip','user_id']]){const r=await sb.from(tb).select('*').eq(col,id).limit(10000);out[tb]=r.error?{hata:r.error.message}:r.data}
     out.tarayici={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('sn.'))out.tarayici[k]=localStorage.getItem(k)}}catch(e){}
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='seslinovel-verilerim.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Verilerin indirildi')},
   delAcc:async()=>{if(!S.me)return;const v=prompt('Hesabın, profilin, yorumların, favorilerin ve tüm ilerlemen kalıcı olarak silinecek. Bu işlem geri alınamaz.\n\nOnaylamak için SİL yaz:');if(v==null)return;
@@ -1051,6 +1097,26 @@ const A={
     await sb.auth.signOut();alert('Hesabın ve verilerin silindi.');location.hash='#/ana';location.reload()},
   chg:el=>{S.chg=S.chg||{};S.chg[el.dataset.id]=+el.dataset.k;S.chq=null;const b=bookOf(el);$('#chRows').innerHTML=chView(b);document.querySelectorAll('#chGr button').forEach(x=>x.classList.toggle('on',x===el));const i=document.querySelector('[data-inp=chq]');if(i)i.value=''},
   chGo:el=>{const b=bookOf(el),p=S.prog[b.id];if(!p)return;S.chg=S.chg||{};S.chg[b.id]=Math.floor(Math.min(p.bolum,b.bolumler.length-1)/GS);S.chq=null;render();setTimeout(()=>{const r=document.querySelector('#chRows .ch.on');if(r)r.scrollIntoView({block:'center',behavior:'smooth'})},60)},
+  notifs:()=>{S.nseenOpen=nSeen();drawNotifs();localStorage.setItem('sn.nseen',Date.now());saveSet();drawBell()},
+  ntGo:el=>{const n=(S.nt||[]).find(x=>x.id===el.dataset.id);if(!n||!n.b){closeSheet();return}closeSheet();go('#/kitap/'+n.b);
+    const b=S.books.find(x=>x.id===n.b);if(!b)return;
+    if(n.i>=0){S.chg=S.chg||{};S.chg[b.id]=Math.floor(n.i/GS);
+      if(n.k==='rep'&&S.txt.has(b.bolumler[n.i].id))setTimeout(()=>openReader(b.id,n.i),80);
+      else{render();setTimeout(()=>{const r=document.querySelector(`#chRows [data-i="${n.i}"]`);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('on')}},120);if(n.k==='rep')toast('Yanıt '+(n.i+1)+'. bölümün yorumlarında')}}},
+  follow:async el=>{if(!S.me){openLogin();return}const id=el.dataset.id,had=!!S.takip[id];
+    if(had)delete S.takip[id];else S.takip[id]=new Date().toISOString();render();toast(had?'Takip bırakıldı':'Takip ediliyor. Yeni bölüm gelince haber vereceğiz');
+    const{error}=await(had?sb.from('sn_takip').delete().eq('user_id',S.me.id).eq('kitap_id',id):sb.from('sn_takip').insert({user_id:S.me.id,kitap_id:id}));
+    if(error){if(had)S.takip[id]=new Date().toISOString();else delete S.takip[id];render();fail(error);toast('Takip kaydedilemedi. Kurulum SQL\'ini çalıştırdın mı?')}},
+  npush:async el=>{if(!('Notification' in window))return;const on=localStorage.getItem('sn.npush')==='1'&&Notification.permission==='granted';
+    if(on){localStorage.setItem('sn.npush','0');el.classList.remove('on');saveSet();return}
+    let pm=Notification.permission;if(pm==='default')pm=await Notification.requestPermission();
+    if(pm!=='granted'){toast('Tarayıcı bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsin.');return}
+    localStorage.setItem('sn.npush','1');el.classList.add('on');saveSet();toast('Tarayıcı bildirimleri açıldı')},
+  slo:el=>{const v=el.dataset.v;clearTimeout(P.sleepT);P.sleepAt=0;P.sleepM=0;
+    if(v==='ch'){P.sleepM='ch';toast('Bu bölüm bitince duracak')}
+    else if(+v){const m=+v;P.sleepM=m;P.sleepAt=Date.now()+m*6e4;P.sleepT=setTimeout(()=>{if(isPlaying())toggle();P.sleepAt=0;P.sleepM=0;refreshPlayer()},m*6e4);toast(`${m} dakika sonra duracak`)}
+    else toast('Uyku zamanlayıcısı kapandı');
+    const o=$('#slOpts');if(o)o.hidden=true;refreshPlayer()},
   btab:el=>{S.btab=el.dataset.k;S.edit=false;render()},
   htab:el=>{S.htab=el.dataset.k;render()},
   read:el=>openReader(el.dataset.id,+el.dataset.i),
