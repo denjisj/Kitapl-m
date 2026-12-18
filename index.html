@@ -854,14 +854,15 @@ const LOAD=`<div class="skel" style="height:120px;border-radius:20px;margin:8px 
 
 /* ---------- veri ---------- */
 const isSched=c=>!!c.yayin&&new Date(c.yayin)>new Date();
-function applyVis(){const adm=isAdmin();S.books=(S.raw||[]).map(b=>({...b,bolumler:adm?b.bolumler:b.bolumler.filter(c=>!isSched(c))}))}
+// Okur için: zamanı gelmemiş bölümün metni varsa metin olarak görünür, sesi tarihi gelince açılır; metni olmayan planlı bölüm gizlenir
+function applyVis(){const adm=isAdmin(),T=S.txt||new Set();S.books=(S.raw||[]).map(b=>({...b,bolumler:adm?b.bolumler:b.bolumler.filter(c=>!isSched(c)||T.has(c.id)).map(c=>isSched(c)?{...c,dosya_url:'',sure:null,sesY:c.yayin}:c)}))}
 const pubT=c=>Math.max(+new Date(c.created_at||0),c.yayin?+new Date(c.yayin):0);
 async function loadBooks(){
   let{data,error}=await sb.from('sesli_kitaplar').select('*, bolumler:sesli_bolumler(id,sira,baslik,sure,dosya_url,yayin)').order('created_at',{ascending:false});
   if(error){const r2=await sb.from('sesli_kitaplar').select('*, bolumler:sesli_bolumler(id,sira,baslik,sure,dosya_url)').order('created_at',{ascending:false});data=r2.data;error=r2.error}
   if(error)fail(error);
   S.raw=(data||[]).map(b=>({...b,bolumler:(b.bolumler||[]).sort((x,y)=>x.sira-y.sira)}));applyVis();
-  try{const d=await sb.from('sn_duyuru').select('*').eq('id',1).maybeSingle();S.duyuru=d.error?null:d.data}catch(e){S.duyuru=null}try{const T=new Set();for(let o=0;o<100000;o+=1000){const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).order('id').range(o,o+999);if(r.error)break;(r.data||[]).forEach(x=>T.add(x.id));if(!r.data||r.data.length<1000)break}S.txt=T}catch(e){}
+  try{const d=await sb.from('sn_duyuru').select('*').eq('id',1).maybeSingle();S.duyuru=d.error?null:d.data}catch(e){S.duyuru=null}try{const T=new Set();for(let o=0;o<100000;o+=1000){const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).order('id').range(o,o+999);if(r.error)break;(r.data||[]).forEach(x=>T.add(x.id));if(!r.data||r.data.length<1000)break}S.txt=T;applyVis()}catch(e){}
   try{const r=await sb.rpc('sn_okur_sayilari');S.okSay={};(r.data||[]).forEach(x=>S.okSay[x.kitap_id]=+x.sayi)}catch(e){}
   try{const since=new Date(Date.now()-30*864e5).toISOString();let r=await sb.from('sesli_bolumler').select('kitap_id,created_at,yayin').or(`created_at.gt.${since},yayin.gt.${since}`).limit(1000);
     if(r.error)r=await sb.from('sesli_bolumler').select('kitap_id,created_at').order('created_at',{ascending:false}).limit(500);
@@ -973,7 +974,7 @@ function vLib(){
 const fmtDT=d=>new Date(d).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const chTitle=(c,i)=>{const s=(c.baslik||'').trim(),r=s.replace(/^\d+\s*[.\-:)]?\s*(b[öo]l[üu]m|chapter)?\s*[.\-:]?\s*/i,'').trim();return r&&r!==s&&/^\d/.test(s)?r:(s||'Bölüm '+(i+1))};
 function chRow(b,i,p){const c=b.bolumler[i],id=b.id,ttl=esc(chTitle(c,i));
-  if(!c.dosya_url)return `<button class="ch" data-act="read" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span><small>${I.book} metin</small></button>`;
+  if(!c.dosya_url)return `<button class="ch" data-act="read" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span><small${c.sesY?' class="sch" title="Sesli hâli bu tarihte yayınlanacak"':''}>${c.sesY?`${I.head} ${esc(fmtDT(c.sesY))}`:`${I.book} metin`}</small></button>`;
   const sc=isSched(c)?`<small class="sch">${I.cal} ${esc(fmtDT(c.yayin))}</small>`:`<small>${I.head} ${c.sure?fmtT(c.sure):''}</small>`;
   return `<div class="chw"><button class="ch ${p&&p.bolum===i&&!p.bitti?'on':''} ${isSched(c)?'schd':''}" data-act="playCh" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span>${sc}</button>${S.txt.has(c.id)?`<button class="rdb" data-act="read" data-id="${id}" data-i="${i}" aria-label="Metni oku">${I.book}</button>`:''}</div>`}
 const GS=50;
@@ -1245,7 +1246,7 @@ function audPanel(){const U=S.aup,b=S.books.find(x=>x.id===U.kid),pl=audPlan(),s
   <p class="small muted" style="margin:8px 2px 0">${U.mode==='num'?(allNo?'Her dosya, adındaki numaranın bölümüne yazılır (ör. “41.bölüm” → Bölüm 41).':'Bazı dosya adlarında numara yok; onlar bir önceki dosyanın arkasına yerleşir.'):`Sesli bölümlerin bittiği yerden başlar: <b>Bölüm ${r+1}</b>${r<b.bolumler.length?' · '+esc(chTitle(b.bolumler[r],r)):' · yeni bölüm'}.`}</p>
   <div class="row aush"><span class="small">Hedefi kaydır</span><div class="stp"><button class="ib" data-act="auS" data-v="-1" aria-label="Bir geri">−</button><b>${U.shift>0?'+':''}${U.shift}</b><button class="ib" data-act="auS" data-v="1" aria-label="Bir ileri">+</button></div></div>
   <label class="kchk"><input type="checkbox" data-act="auR" ${U.replace?'checked':''}> Zaten sesi olan bölümlerin sesini yenisiyle değiştir</label>
-  ${S.sched&&S.sched.on?`<label class="f">Yayın</label><div class="seg">${[['now','Hemen yayınla'],['sch','Zamanla']].map(([v,n])=>`<button class="${U.pub===v?'on':''}" data-act="auP" data-v="${v}">${n}</button>`).join('')}</div>${sch?`<p class="small muted" style="margin:8px 2px 0">İlk dosya ${esc(fmtDT(schedAt(0)))} tarihinde yayınlanır${(+S.sched.h||0)?`, sonrakiler ${S.sched.h} saat arayla`:''}. Metni şu an açık olan bölümler de bu tarihe kadar okurlara gizlenir.</p>`:''}`:''}
+  ${S.sched&&S.sched.on?`<label class="f">Yayın</label><div class="seg">${[['now','Hemen yayınla'],['sch','Zamanla']].map(([v,n])=>`<button class="${U.pub===v?'on':''}" data-act="auP" data-v="${v}">${n}</button>`).join('')}</div>${sch?`<p class="small muted" style="margin:8px 2px 0">İlk dosya ${esc(fmtDT(schedAt(0)))} tarihinde yayınlanır${(+S.sched.h||0)?`, sonrakiler ${S.sched.h} saat arayla`:''}. Metni olan bölümler okurlara metin olarak görünmeye devam eder; sesleri bu tarihte açılır.</p>`:''}`:''}
   <div class="aul">${audRows(pl)}</div>
   <button class="btn pri full" style="margin-top:16px" data-act="auGo" ${go?'':'disabled'}>${go?`${go} dosyayı yükle`:'Yüklenecek dosya yok'}</button>`}
 function audSheet(kid,files){const b=S.books.find(x=>x.id===kid);if(!b)return;const allNo=files.every(f=>chNo(f.name)!=null);
