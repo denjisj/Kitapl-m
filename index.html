@@ -573,6 +573,18 @@ header.sub .hbell{display:none}
 .palb b{display:flex;justify-content:space-between;align-items:center;font:600 13.5px var(--sans)}.palb b span{font-size:11.5px;font-weight:500;color:var(--mu)}.palb.on b span{color:var(--act);font-weight:700}
 .koiLayer{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:15;contain:strict}
 @media print{.koiLayer{display:none}}
+.aus{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}.aus>div{flex:1 1 72px;padding:10px 12px;border-radius:12px;background:var(--fill);display:flex;flex-direction:column;gap:1px}
+.aus b{font:600 22px/1.1 var(--serif);font-variant-numeric:tabular-nums}.aus span{font-size:11.5px;color:var(--mu)}.aus .ok b{color:var(--act)}.aus .rp b,.aus .sk b{color:var(--red)}
+.aush{justify-content:space-between;align-items:center;margin:14px 2px 0}.stp{display:flex;align-items:center;gap:6px}.stp b{min-width:36px;text-align:center;font-variant-numeric:tabular-nums}.stp .ib{width:36px;height:36px;border-radius:10px;background:var(--fill);font-size:18px;display:grid;place-items:center}
+.aul{margin-top:14px;max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);overscroll-behavior:contain}
+.aur{padding:10px 12px;border-top:1px solid var(--line);display:grid;gap:3px}.aur:first-child{border-top:0}
+.aur .af{display:flex;gap:7px;align-items:center;min-width:0;font-size:12px;color:var(--mu)}.aur .ai{width:16px;height:16px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:700}.aur .ai svg{width:13px;height:13px}.aur .ai .spin{width:13px;height:13px;border-width:2px}
+.aur .an,.aur .ad{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.aur .at{display:flex;gap:8px;align-items:center;min-width:0;font-size:14px}.aur .ar{color:var(--mu2)}.aur .ad{flex:1}
+.aur .ab{flex:none;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--fill);color:var(--mu)}
+.aur.ok .ab{background:var(--bub-soft);color:var(--act)}.aur.nw .ab{background:var(--ac-soft);color:var(--ink)}.aur.rp .ab{color:var(--red)}.aur.sk{opacity:.62}.aur.sk .ab{color:var(--red)}
+.upb{padding:14px;border-radius:14px;background:var(--fill)}.upt{display:flex;justify-content:space-between;font-size:14.5px;font-variant-numeric:tabular-nums}.upg{height:6px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden}.upg i{display:block;height:100%;background:var(--ac);border-radius:9px;transition:width .3s}
+.misb{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:0 0 12px;border-radius:14px;background:var(--ac-soft);border:1px solid rgba(var(--acr),.35)}.misb>svg{width:20px;height:20px;flex:none;color:var(--ac)}.misb>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px}.misb span{font-size:12.5px;color:var(--mu)}
+.chx .pubn{flex:none;gap:5px;padding-left:10px;padding-right:10px}.chx .pubn svg{width:14px;height:14px}
 </style>
 </head>
 <body>
@@ -619,7 +631,7 @@ const BUCKET='sesli-kitaplar';
    Okurlar da Profil → Ayarlar → Koi balıkları'ndan seçebilir.
    ============================================================ */
 const KOI_AYAR={
-  acik:true,          // ilk açılışta balıklar görünsün mü
+  acik:false,         // yeni gelenlerde kapalı; okur Profil → Ayarlar'dan kendisi açar
   sayi:5,             // varsayılan balık sayısı
   hiz:1,              // varsayılan hız çarpanı (0.6 yavaş · 1 normal · 1.5 hızlı)
   sayiSecenek:[3,5,8,12],
@@ -766,7 +778,7 @@ const KoiLayer=(()=>{
 })();
 function koiPref(){let p={};try{p=JSON.parse(localStorage.getItem('sn.koi')||'{}')||{}}catch(e){}
   const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return {acik:p.acik!=null?!!p.acik:(KOI_AYAR.acik&&!rm),sayi:KOI_AYAR.sayiSecenek.includes(+p.sayi)?+p.sayi:KOI_AYAR.sayi,hiz:KOI_AYAR.hizSecenek.some(h=>h[0]===+p.hiz)?+p.hiz:KOI_AYAR.hiz}}
+  const sec=!!p.sec;return {sec,acik:sec&&p.acik!=null?!!p.acik:(KOI_AYAR.acik&&!rm),sayi:KOI_AYAR.sayiSecenek.includes(+p.sayi)?+p.sayi:KOI_AYAR.sayi,hiz:KOI_AYAR.hizSecenek.some(h=>h[0]===+p.hiz)?+p.hiz:KOI_AYAR.hiz}}
 function koiSet(ch){const p=Object.assign(koiPref(),ch);try{localStorage.setItem('sn.koi',JSON.stringify(p))}catch(e){}KoiLayer.apply(p);return p}
 KoiLayer.apply(koiPref());
 
@@ -849,7 +861,7 @@ async function loadBooks(){
   if(error){const r2=await sb.from('sesli_kitaplar').select('*, bolumler:sesli_bolumler(id,sira,baslik,sure,dosya_url)').order('created_at',{ascending:false});data=r2.data;error=r2.error}
   if(error)fail(error);
   S.raw=(data||[]).map(b=>({...b,bolumler:(b.bolumler||[]).sort((x,y)=>x.sira-y.sira)}));applyVis();
-  try{const d=await sb.from('sn_duyuru').select('*').eq('id',1).maybeSingle();S.duyuru=d.error?null:d.data}catch(e){S.duyuru=null}try{const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).limit(5000);S.txt=new Set((r.data||[]).map(x=>x.id))}catch(e){}
+  try{const d=await sb.from('sn_duyuru').select('*').eq('id',1).maybeSingle();S.duyuru=d.error?null:d.data}catch(e){S.duyuru=null}try{const T=new Set();for(let o=0;o<100000;o+=1000){const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).order('id').range(o,o+999);if(r.error)break;(r.data||[]).forEach(x=>T.add(x.id));if(!r.data||r.data.length<1000)break}S.txt=T}catch(e){}
   try{const r=await sb.rpc('sn_okur_sayilari');S.okSay={};(r.data||[]).forEach(x=>S.okSay[x.kitap_id]=+x.sayi)}catch(e){}
   try{const since=new Date(Date.now()-30*864e5).toISOString();let r=await sb.from('sesli_bolumler').select('kitap_id,created_at,yayin').or(`created_at.gt.${since},yayin.gt.${since}`).limit(1000);
     if(r.error)r=await sb.from('sesli_bolumler').select('kitap_id,created_at').order('created_at',{ascending:false}).limit(500);
@@ -877,7 +889,7 @@ let setT;function saveSet(){try{localStorage.setItem('sn.oku',JSON.stringify(S.o
   setT=setTimeout(()=>{sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{rs:RS,theme:localStorage.getItem('sn.theme')||'',pal:curPal(),koi:koiPref(),goal:+localStorage.getItem('sn.goal')||30,rate:P.rate,oku:S.oku,acm:localStorage.getItem('sn.acm')==='1',nseen:+localStorage.getItem('sn.nseen')||0,npush:localStorage.getItem('sn.npush')==='1'},updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.error(r.error)})},900)}
 async function loadSet(){if(!S.me)return;const{data}=await sb.from('sn_ayar').select('ayar').eq('user_id',S.me.id).maybeSingle();const a=data&&data.ayar;if(!a)return;
   if(a.rs){Object.assign(RS,a.rs);localStorage.setItem('sn.rs',JSON.stringify(RS))}
-  if(a.theme!=null){localStorage.setItem('sn.theme',a.theme);document.documentElement.dataset.theme=a.theme}if(a.pal)applyPal(a.pal);else syncMeta();if(a.koi&&typeof a.koi==='object')koiSet(a.koi);
+  if(a.theme!=null){localStorage.setItem('sn.theme',a.theme);document.documentElement.dataset.theme=a.theme}if(a.pal)applyPal(a.pal);else syncMeta();if(a.koi&&typeof a.koi==='object'&&a.koi.sec)koiSet(a.koi);
   if(a.goal)localStorage.setItem('sn.goal',a.goal);
   if(a.rate){P.rate=Math.min(1.5,+a.rate);localStorage.setItem('sn.rate',P.rate)}
   if(a.acm!=null)localStorage.setItem('sn.acm',a.acm?'1':'0');
@@ -971,7 +983,7 @@ function chView(b){const p=S.prog[b.id],adm=isAdmin(),q=(S.chq&&S.chq.b===b.id?S
     else idx=b.bolumler.map((c,i)=>i).filter(i=>(b.bolumler[i].baslik||'').toLocaleLowerCase('tr').includes(q)).slice(0,60)}
   else{const g=chGroup(b),s=g*GS;idx=[];for(let i=s;i<Math.min(b.bolumler.length,s+GS);i++)idx.push(i)}
   if(!idx.length)return '<div class="small muted" style="padding:14px 0">Eşleşen bölüm yok.</div>';
-  return idx.map(i=>{const c=b.bolumler[i];return S.edit&&adm?`<div class="chx"><span class="n">${i+1}</span><span class="bt">${esc(c.baslik||'Bölüm '+(i+1))}<small>${c.dosya_url?'ses':'metin'}${isSched(c)?' · yayın '+esc(fmtDT(c.yayin)):''}</small></span>${isSched(c)?`<button class="btn sm" data-act="pubNow" data-id="${b.id}" data-c="${c.id}">Şimdi yayınla</button>`:''}<button class="ib del" data-act="chDel" data-id="${b.id}" data-c="${c.id}" aria-label="Sil">${I.trash}</button></div>`:chRow(b,i,p)}).join('')}
+  return idx.map(i=>{const c=b.bolumler[i];return S.edit&&adm?`<div class="chx"><span class="n">${i+1}</span><span class="bt">${esc(c.baslik||'Bölüm '+(i+1))}<small>${c.dosya_url?'ses':'metin'}${isSched(c)?' · yayın '+esc(fmtDT(c.yayin)):''}</small></span>${isSched(c)?`<button class="btn sm pubn" data-act="pubNow" data-id="${b.id}" data-c="${c.id}" title="Şimdi yayınla">${I.cal}<span>Yayınla</span></button>`:''}<button class="ib del" data-act="chDel" data-id="${b.id}" data-c="${c.id}" aria-label="Sil">${I.trash}</button></div>`:chRow(b,i,p)}).join('')}
 function chTools(b){const n=b.bolumler.length;if(n<=20)return '';const g=chGroup(b),p=S.prog[b.id],qv=S.chq&&S.chq.b===b.id?S.chq.v:'';
   const gr=n>GS?`<div class="filters" id="chGr">${Array.from({length:Math.ceil(n/GS)},(_,k)=>`<button class="${!qv&&k===g?'on':''}" data-act="chg" data-id="${b.id}" data-k="${k}">${k*GS+1}–${Math.min(n,(k+1)*GS)}</button>`).join('')}</div>`:'';
   return `<div class="chtools"><div class="search">${I.search}<input data-inp="chq" data-id="${b.id}" placeholder="Bölüm numarası veya adı ara" value="${esc(qv)}" inputmode="search"></div>${gr}${p&&!p.bitti?`<div class="row"><span class="small muted">Kaldığın yer: Bölüm ${p.bolum+1}</span><button class="btn sm" data-act="chGo" data-id="${b.id}">Kaldığım yere git</button></div>`:''}</div>`}
@@ -986,7 +998,7 @@ function vBook(id){
   const yon=`<div class="group"><div class="gh">Bölüm ekle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="txtForm" data-id="${id}">Metin bölümü</button><button class="btn sm" data-act="pickAudio" data-id="${id}">Ses dosyaları</button><button class="btn sm" data-act="pickEpub" data-id="${id}">EPUB metni eşleştir</button></div></div>${schedHtml()}<div class="group"><div class="gh">EPUB / metin temizle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm red" style="width:100%" data-act="wipeTxt" data-id="${id}">EPUB'den gelen her şeyi sil</button><button class="btn sm red" data-act="delTxtCh" data-id="${id}">Sadece metni olan bölümleri sil</button><button class="btn sm red" data-act="clrTxt" data-id="${id}">Bölümlerdeki metinleri temizle</button></div><div class="gb small muted" style="padding-top:0">İlki, EPUB'den ayrı bölüm olarak gelenleri siler. İkincisi, sesli bölümlere eşleşen metinleri siler; sesler kalır.</div></div><div class="group"><div class="gh">Kitap</div><div class="gb row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="editBook" data-id="${id}">Bilgileri düzenle</button><button class="btn sm red" data-act="delBook" data-id="${id}">Kitabı sil</button></div></div>`;
   return `<div class="bgrad" style="--c:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}"><div class="dh">${cover(b,150)}<div><h2>${esc(b.baslik)}</h2><div class="au">${esc(b.yazar||'')}</div><div class="stats"><span class="stat sdur ${DURUM[durumOf(b)].k}"><i></i>${DURUM[durumOf(b)].ad}</span>${adm?`<button class="stat" data-act="readers" data-id="${id}" title="Okurları gör">${I.users}${S.okSay[id]||0} okur</button>`:`<span class="stat">${I.users}${S.okSay[id]||0} okur</span>`}<span class="stat">${I.list}${b.bolumler.length} bölüm</span>${tot?`<span class="stat">${I.clock}${fmtDur(tot)}</span>`:''}</div></div></div></div>
   <div class="row bacts" style="margin:16px 0 14px;gap:8px"><button class="btn pri" style="flex:1" data-act="playB" data-id="${id}">${I.play.replace('<svg','<svg width="18" height="18"')} <span class="bl">${devam?'Devam et · Bölüm '+(p.bolum+1):'Dinle'}</span></button><button class="btn flw ${S.takip&&S.takip[id]?'on':''}" data-act="follow" data-id="${id}" aria-label="${S.takip&&S.takip[id]?'Takibi bırak':'Takip et'}" title="${S.takip&&S.takip[id]?'Takip ediliyor':'Yeni bölümlerden haberdar ol'}">${S.takip&&S.takip[id]?I.bellOn:I.bell}</button><button class="btn" data-act="fav" data-id="${id}" aria-label="Favori">${S.fav.has(id)?I.heart:I.heartO}</button>${b.bolumler.some(c=>S.txt.has(c.id))?`<button class="btn" data-act="readB" data-id="${id}" aria-label="Oku">${I.book}</button>`:''}</div>
-  ${seg}${S.busy?`<div class="loading"><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?bol:tab==='hak'?hak:yon}`}
+  ${seg}${S.busy?`<div class="loading" ${S.upj&&!S.upj.fin?'data-act="upOpen" role="button" style="cursor:pointer"':''}><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?misBanner(b)+bol:tab==='hak'?hak:misBanner(b)+yon}`}
 const DN=['Pz','Pt','Sa','Ça','Pe','Cu','Ct'];
 const dayRows=n=>{const d=new Date(),o=[];for(let i=0;i<n;i++){o.push({d:new Date(d),s:dtot(gun(d)),a:S.days[gun(d)]||0,o:S.rd[gun(d)]||0});d.setDate(d.getDate()-1)}return o};
 function drawReaders(){const D=S.rdData;if(!D)return;const tab=S.rdTab||'hep';
@@ -1201,6 +1213,81 @@ async function addChapters(kid,list){
     for(let i=0;i<rows.length;i+=20){S.busy=`Kaydediliyor ${Math.min(i+20,rows.length)}/${rows.length}`;render();const{error}=await sb.from('sesli_bolumler').insert(rows.slice(i,i+20));if(error)throw error}
     toast(rows.length+' bölüm eklendi'+(rows[0]&&rows[0].yayin?' · ilki '+fmtDT(rows[0].yayin)+' tarihinde yayınlanacak':''))}catch(e){fail(e)}
   S.busy='';await loadBooks();render()}
+/* ---------- sesli bölüm yükleme: eşleştir, önizle, yükle ---------- */
+// Dosya adından bölüm numarasını bul: "41.bölüm", "Bölüm 41", "chapter_041", "ch41", "041 - Başlık"
+function chNo(s){s=(s||'').replace(/\.[a-z0-9]{2,4}$/i,'').replace(/[_]+/g,' ').toLocaleLowerCase('tr');
+  let m=s.match(/(?:b[öo]l[üu]m|bolum|chapter|chap|ch|bl|ep|episode|part)\s*[.\-#:]?\s*(\d{1,5})/i)||s.match(/(\d{1,5})\s*[.\-:)]?\s*(?:b[öo]l[üu]m|bolum|chapter)/i)||s.match(/(?:^|[^\d])(\d{1,5})(?![\d]|\s*(?:kbps|khz|k\b))/);
+  return m?+m[1]:null}
+const audName=f=>f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' ').trim();
+// Son sesli bölümden sonraki ilk sessiz (metin) bölüm
+function audResume(b){let last=-1;b.bolumler.forEach((c,i)=>{if(c.dosya_url)last=i});for(let i=last+1;i<b.bolumler.length;i++)if(!c_has(b.bolumler[i]))return i;return b.bolumler.length}
+const c_has=c=>!!(c&&c.dosya_url);
+function audPlan(){const U=S.aup,b=S.books.find(x=>x.id===U.kid);if(!b)return [];const L=b.bolumler.length,used=new Set();
+  let nextNew=L,maxSira=L?Math.max(...b.bolumler.map(c=>c.sira)):-1,seq=audResume(b)+U.shift,prev=null,k=0;
+  return U.files.map((f,fi)=>{const no=chNo(f.name);let t;
+    if(U.mode==='num'&&no!=null)t=no-1+U.shift;else if(U.mode==='num')t=prev!=null?prev+1:seq;else t=seq+fi;
+    prev=t;const it={f,no,t,name:audName(f)};
+    if(t<0){it.kind='skip';it.why='Geçersiz bölüm';return it}
+    if(used.has(t)){it.kind='skip';it.why='Aynı bölüme ikinci dosya';return it}
+    used.add(t);
+    if(t<L){const c=b.bolumler[t];it.c=c;it.title=chTitle(c,t);
+      if(c.dosya_url){if(U.replace){it.kind='rep'}else{it.kind='skip';it.why='Zaten sesi var'}}else it.kind='txt'}
+    else{it.kind='new';it.pos=nextNew++;it.sira=++maxSira;it.title=it.name}
+    if(it.kind!=='skip')it.k=k++;return it})}
+function audSum(pl){const n=k=>pl.filter(x=>x.kind===k).length;return{txt:n('txt'),nw:n('new'),rep:n('rep'),skip:n('skip')}}
+const AUK={txt:['Metne eklenecek','ok'],new:['Yeni bölüm','nw'],rep:['Sesi değişecek','rp'],skip:['Atlanacak','sk']};
+function audRows(pl){return pl.map(it=>{const[k,c]=AUK[it.kind],tg=it.kind==='skip'?esc(it.why):it.kind==='new'?`<b>Bölüm ${it.pos+1}</b> · yeni`:`<b>Bölüm ${it.t+1}</b> · ${esc(it.title)}`;
+  return `<div class="aur ${c}"><div class="af"><span class="ai">${I.head}</span><span class="an">${esc(it.f.name)}</span></div><div class="at"><span class="ar">→</span><span class="ad">${tg}</span><span class="ab">${k}</span></div></div>`}).join('')}
+function audPanel(){const U=S.aup,b=S.books.find(x=>x.id===U.kid),pl=audPlan(),s=audSum(pl),go=pl.length-s.skip,sch=U.pub==='sch'&&S.sched&&S.sched.on;
+  const r=audResume(b),allNo=U.files.every(f=>chNo(f.name)!=null);
+  return `<div class="aus"><div><b>${U.files.length}</b><span>dosya</span></div><div class="ok"><b>${s.txt}</b><span>metne eklenecek</span></div><div class="nw"><b>${s.nw}</b><span>yeni bölüm</span></div>${s.rep?`<div class="rp"><b>${s.rep}</b><span>sesi değişecek</span></div>`:''}${s.skip?`<div class="sk"><b>${s.skip}</b><span>atlanacak</span></div>`:''}</div>
+  <label class="f">Eşleştirme</label><div class="seg">${[['num','Dosya adındaki numara'],['seq','Kaldığım yerden sırayla']].map(([v,n])=>`<button class="${U.mode===v?'on':''}" data-act="auM" data-v="${v}">${n}</button>`).join('')}</div>
+  <p class="small muted" style="margin:8px 2px 0">${U.mode==='num'?(allNo?'Her dosya, adındaki numaranın bölümüne yazılır (ör. “41.bölüm” → Bölüm 41).':'Bazı dosya adlarında numara yok; onlar bir önceki dosyanın arkasına yerleşir.'):`Sesli bölümlerin bittiği yerden başlar: <b>Bölüm ${r+1}</b>${r<b.bolumler.length?' · '+esc(chTitle(b.bolumler[r],r)):' · yeni bölüm'}.`}</p>
+  <div class="row aush"><span class="small">Hedefi kaydır</span><div class="stp"><button class="ib" data-act="auS" data-v="-1" aria-label="Bir geri">−</button><b>${U.shift>0?'+':''}${U.shift}</b><button class="ib" data-act="auS" data-v="1" aria-label="Bir ileri">+</button></div></div>
+  <label class="kchk"><input type="checkbox" data-act="auR" ${U.replace?'checked':''}> Zaten sesi olan bölümlerin sesini yenisiyle değiştir</label>
+  ${S.sched&&S.sched.on?`<label class="f">Yayın</label><div class="seg">${[['now','Hemen yayınla'],['sch','Zamanla']].map(([v,n])=>`<button class="${U.pub===v?'on':''}" data-act="auP" data-v="${v}">${n}</button>`).join('')}</div>${sch?`<p class="small muted" style="margin:8px 2px 0">İlk dosya ${esc(fmtDT(schedAt(0)))} tarihinde yayınlanır${(+S.sched.h||0)?`, sonrakiler ${S.sched.h} saat arayla`:''}. Metni şu an açık olan bölümler de bu tarihe kadar okurlara gizlenir.</p>`:''}`:''}
+  <div class="aul">${audRows(pl)}</div>
+  <button class="btn pri full" style="margin-top:16px" data-act="auGo" ${go?'':'disabled'}>${go?`${go} dosyayı yükle`:'Yüklenecek dosya yok'}</button>`}
+function audSheet(kid,files){const b=S.books.find(x=>x.id===kid);if(!b)return;const allNo=files.every(f=>chNo(f.name)!=null);
+  S.aup={kid,files,mode:allNo?'num':'seq',shift:0,replace:false,pub:S.sched&&S.sched.on?'sch':'now'};
+  // numara modunda hiçbir dosya metin bölümüne denk gelmiyorsa sıralı moda geç
+  if(S.aup.mode==='num'){const s=audSum(audPlan());if(!s.txt&&audResume(b)<b.bolumler.length){S.aup.mode='seq';const s2=audSum(audPlan());if(!s2.txt)S.aup.mode='num'}}
+  sheet(`<div id="auBody">${audPanel()}</div>`,'aup','Sesli bölüm yükle','Vazgeç')}
+function audRedraw(){const el=$('#auBody');if(el)el.innerHTML=audPanel()}
+// yükleme sırasında ilerleme
+function upPanel(){const J=S.upj;if(!J)return'';const d=J.items.filter(x=>x.st==='ok').length,e=J.items.filter(x=>x.st==='err').length,t=J.items.length,pc=Math.round((d+e)/t*100),fin=J.fin;
+  return `<div class="upb"><div class="upt"><b>${fin?(e?`${d} yüklendi · ${e} hata`:'Tamamlandı'):`${d+e+1>t?t:d+e+1}/${t} yükleniyor`}</b><span>${pc}%</span></div><div class="upg"><i style="width:${pc}%"></i></div>${fin?'':'<p class="small muted" style="margin:8px 0 0">Sayfayı kapatma; ekran kilitlenmesin diye uyanık tutuluyor.</p>'}</div>
+  <div class="aul">${J.items.map(it=>`<div class="aur ${it.st==='ok'?'ok':it.st==='err'?'sk':it.st==='run'?'nw':''}"><div class="af"><span class="ai">${it.st==='ok'?'✓':it.st==='run'?'<span class="spin"></span>':it.st==='err'?'!':I.head}</span><span class="an">${esc(it.f.name)}</span></div><div class="at"><span class="ar">→</span><span class="ad"><b>Bölüm ${(it.kind==='new'?it.pos:it.t)+1}</b>${it.err?' · '+esc(it.err):''}</span><span class="ab">${it.st==='ok'?'Tamam':it.st==='run'?'Yükleniyor':it.st==='err'?'Hata':'Sırada'}</span></div></div>`).join('')}</div>
+  ${fin?`<div class="row" style="gap:8px;margin-top:16px">${e?`<button class="btn" style="flex:1" data-act="upRetry">Hatalıları tekrar dene</button>`:''}<button class="btn pri" style="flex:1" data-act="close">Bitti</button></div>`:`<button class="btn full" style="margin-top:16px" data-act="upStop">${J.stop?'Durduruluyor…':'Yüklemeyi durdur'}</button>`}`}
+function upDraw(){if(S.sheet==='upj'){const el=$('#upBody');if(el)el.innerHTML=upPanel()}const J=S.upj;if(J&&!J.fin){const d=J.items.filter(x=>x.st==='ok'||x.st==='err').length;S.busy=`Sesler yükleniyor ${d}/${J.items.length}`;const bz=document.querySelector('.loading');if(bz)bz.lastChild.textContent=' '+S.busy}}
+const upGuard=e=>{if(S.upj&&!S.upj.fin){e.preventDefault();e.returnValue=''}};
+async function upOne(J,it){const kid=J.kid,f=it.f,pos=it.kind==='new'?it.pos:it.t;it.st='run';upDraw();
+  try{const yol=`${kid}/${String(pos+1).padStart(4,'0')}-${Date.now().toString(36)}-${safeName(f.name)}`,url=await upload(yol,f,f.type||'audio/mpeg'),sure=await fileDur(f);
+    const sd=J.pub==='sch'?schedAt(it.k):null;
+    if(it.kind==='new'){const row={kitap_id:kid,sira:it.sira,baslik:it.name,metin:null,dosya_yolu:yol,dosya_url:url,sure};if(sd)row.yayin=sd;const{error}=await sb.from('sesli_bolumler').insert(row);if(error)throw error}
+    else{const up={dosya_yolu:yol,dosya_url:url,sure};if(sd)up.yayin=sd;if(!(it.c.baslik||'').trim())up.baslik=it.name;
+      let old=null;if(it.kind==='rep'){try{const r=await sb.from('sesli_bolumler').select('dosya_yolu').eq('id',it.c.id).maybeSingle();old=r.data&&r.data.dosya_yolu}catch(e){}}
+      const{error}=await sb.from('sesli_bolumler').update(up).eq('id',it.c.id);if(error)throw error;
+      if(old&&old!==yol)sb.storage.from(BUCKET).remove([old]).catch(()=>{})}
+    it.st='ok';it.err=''}catch(e){it.st='err';it.err=(e&&e.message||'yüklenemedi').slice(0,60)}upDraw()}
+async function upRun(J){let wl=null;try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}addEventListener('beforeunload',upGuard);
+  J.fin=false;J.stop=false;const queue=J.items.filter(x=>x.st!=='ok');let qi=0;
+  const worker=async()=>{while(qi<queue.length&&!J.stop){const it=queue[qi++];await upOne(J,it)}};
+  await Promise.all([worker(),worker()]);
+  J.fin=true;S.busy='';removeEventListener('beforeunload',upGuard);try{wl&&wl.release()}catch(e){}
+  const d=J.items.filter(x=>x.st==='ok').length,e=J.items.filter(x=>x.st==='err').length;
+  await loadBooks();if(S.sheet==='upj')upDraw();else render();toast(e?`${d} bölüm yüklendi, ${e} dosyada hata`:`${d} sesli bölüm yüklendi`)}
+// Daha önce yanlışlıkla sona eklenmiş sesli bölümleri bul: "41.bölüm" adında ama 951. sırada, 41. bölüm ise sessiz
+function misAud(b){if(!b)return [];const L=b.bolumler,out=[],used=new Set();
+  L.forEach((c,i)=>{if(!c.dosya_url||S.txt.has(c.id))return;const n=chNo(c.baslik);if(n==null)return;const t=n-1;
+    if(t>=0&&t<i&&t<L.length&&!L[t].dosya_url&&!used.has(t)){used.add(t);out.push({i,t,c,d:L[t]})}});return out}
+function fixSheet(kid){const b=S.books.find(x=>x.id===kid),M=misAud(b);if(!M.length){toast('Düzeltilecek bölüm yok');return}S.fix={kid,M,keep:false};
+  sheet(`<p class="small muted">Bu sesler metin bölümlerinin sonuna ayrı bölüm olarak eklenmiş. Her ses, adındaki numaranın metin bölümüne taşınır; sondaki boş kopyalar silinir. Ses dosyaları yeniden yüklenmez.</p>
+  <div class="aul">${M.map(m=>`<div class="aur ok"><div class="af"><span class="ai">${I.head}</span><span class="an">Bölüm ${m.i+1} · ${esc(m.c.baslik||'')}</span></div><div class="at"><span class="ar">→</span><span class="ad"><b>Bölüm ${m.t+1}</b> · ${esc(chTitle(m.d,m.t))}</span><span class="ab">Taşınacak</span></div></div>`).join('')}</div>
+  ${M.some(m=>isSched(m.c))?`<label class="kchk"><input type="checkbox" data-act="fixK"> Yayın tarihlerini de taşı (işaretlemezsen sesler hemen yayınlanır)</label>`:''}
+  <button class="btn pri full" style="margin-top:16px" data-act="fixGo">${M.length} bölümü düzelt</button>`,'fix','Sesleri metinlerle eşleştir','Vazgeç')}
+function misBanner(b){if(!isAdmin())return'';const M=misAud(b);if(!M.length)return'';const a=M[0],z=M[M.length-1];
+  return `<div class="misb">${I.flag}<div><b>${M.length} sesli bölüm yanlış yere eklenmiş</b><span>Bölüm ${a.i+1}${M.length>1?'–'+(z.i+1):''} aslında ${a.t+1}${M.length>1?'–'+(z.t+1):''}. bölümlerin sesi.</span></div><button class="btn sm pri" data-act="fixOpen" data-id="${b.id}">Düzelt</button></div>`}
 async function removeFiles(q){const{data}=await q;const paths=(data||[]).map(r=>r.dosya_yolu).filter(Boolean);if(paths.length)await sb.storage.from(BUCKET).remove(paths)}
 
 /* ---------- oynatıcı: ses dosyası veya tarayıcı sesi ---------- */
@@ -1481,9 +1568,9 @@ const A={
   goalSet:el=>{$('#goalIn').value=el.dataset.v},
   goalSave:()=>{const v=Math.round(+$('#goalIn').value);if(!(v>=1&&v<=600)){toast('1 ile 600 dakika arası gir');return}localStorage.setItem('sn.goal',v);saveSet();closeSheet();render();toast('Günlük hedef: '+v+' dk')},
   theme:el=>{const v=el.dataset.v;localStorage.setItem('sn.theme',v);document.documentElement.dataset.theme=v;syncMeta();saveSet();render()},
-  koiT:()=>{const p=koiSet({acik:!koiPref().acik});saveSet();render();toast(p.acik?'Koi balıkları açıldı':'Koi balıkları kapatıldı')},
-  koiN:el=>{koiSet({sayi:+el.dataset.v});saveSet();render()},
-  koiH:el=>{koiSet({hiz:+el.dataset.v});saveSet();render()},
+  koiT:()=>{const p=koiSet({acik:!koiPref().acik,sec:true});saveSet();render();toast(p.acik?'Koi balıkları açıldı':'Koi balıkları kapatıldı')},
+  koiN:el=>{koiSet({sayi:+el.dataset.v,sec:true});saveSet();render()},
+  koiH:el=>{koiSet({hiz:+el.dataset.v,sec:true});saveSet();render()},
   pal:el=>{applyPal(el.dataset.v);saveSet();render();const n=(PALS.find(p=>p[0]===curPal())||[])[1];if(n)toast(n+' paleti uygulandı')},
   defRate:el=>{P.rate=Math.min(1.5,+el.dataset.v);au.playbackRate=P.rate;localStorage.setItem('sn.rate',P.rate);saveSet();render()},
   stat:el=>{const k=el.dataset.k;
@@ -1524,7 +1611,26 @@ const A={
     <label class="f">Ses dosyası (isteğe bağlı; yoksa metin tarayıcı sesiyle okunur)</label><input class="inp" id="t_ses" type="file" accept="audio/*">
     <button class="btn pri full" style="margin-top:20px" data-act="saveTxt">Bölümü ekle</button>`,'tform','Metin bölümü','Vazgeç')},
   saveTxt:()=>{const t=$('#t_baslik').value.trim(),m=$('#t_metin').value.trim(),f=$('#t_ses').files[0];if(!t||(!m&&!f)){toast('Başlık ve metin ya da ses gerekli');return}closeSheet();addChapters(S.addTo,[{baslik:t,metin:m,file:f}])},
-  pickAudio:el=>{S.addTo=el.dataset.id;$('#audioFiles').click()},
+  pickAudio:el=>{S.addTo=el.dataset.id;if(S.upj&&!S.upj.fin){A.upOpen();return}$('#audioFiles').click()},
+  auM:el=>{S.aup.mode=el.dataset.v;audRedraw()},
+  auS:el=>{S.aup.shift=Math.max(-9999,Math.min(9999,S.aup.shift+(+el.dataset.v)));audRedraw()},
+  auR:el=>{S.aup.replace=el.checked;audRedraw()},
+  auP:el=>{S.aup.pub=el.dataset.v;audRedraw()},
+  auGo:()=>{const U=S.aup,items=audPlan().filter(x=>x.kind!=='skip').map(x=>({...x,st:'wait',err:''}));if(!items.length)return;
+    const J={kid:U.kid,pub:U.pub==='sch'&&S.sched&&S.sched.on?'sch':'now',items};S.upj=J;sheet(`<div id="upBody">${upPanel()}</div>`,'upj','Sesli bölüm yükleme','Kapat');upRun(J)},
+  upOpen:()=>{if(!S.upj)return;sheet(`<div id="upBody">${upPanel()}</div>`,'upj','Sesli bölüm yükleme','Kapat')},
+  upStop:()=>{if(S.upj){S.upj.stop=true;upDraw()}},
+  upRetry:()=>{const J=S.upj;if(!J)return;J.items.forEach(x=>{if(x.st==='err'){x.st='wait';x.err=''}});upDraw();upRun(J)},
+  fixOpen:el=>fixSheet(el.dataset.id),
+  fixK:el=>{S.fix.keep=el.checked},
+  fixGo:async el=>{const F=S.fix;if(!F)return;el.disabled=true;let ok=0;
+    try{const ids=F.M.map(m=>m.c.id),{data,error}=await sb.from('sesli_bolumler').select('id,dosya_yolu,dosya_url,sure,yayin').in('id',ids);if(error)throw error;const by={};(data||[]).forEach(r=>by[r.id]=r);
+      for(const m of F.M){const r=by[m.c.id];if(!r||!r.dosya_url)continue;el.textContent=`Düzeltiliyor ${ok+1}/${F.M.length}`;
+        const up={dosya_yolu:r.dosya_yolu||'',dosya_url:r.dosya_url,sure:r.sure};if(F.keep&&r.yayin)up.yayin=r.yayin;
+        const u=await sb.from('sesli_bolumler').update(up).eq('id',m.d.id);if(u.error)throw u.error;
+        const d=await sb.from('sesli_bolumler').delete().eq('id',m.c.id);if(d.error)throw d.error;ok++}
+      closeSheet();toast(ok+' sesli bölüm metniyle eşleştirildi')}catch(e){fail(e);el.disabled=false;el.textContent='Tekrar dene'}
+    await loadBooks();render()},
   pickEpub:el=>{S.addTo=el.dataset.id;$('#epubFile').click()},
   editProf:()=>{const p=S.profile||{};sheet(`<label class="f">Görünen ad <span class="muted">(istediğin gibi yaz, başkasıyla aynı olabilir)</span></label><input class="inp" id="p_ad" value="${esc(p.ad||'')}"><label class="f">Kullanıcı adı (benzersiz)</label><input class="inp" id="p_k" value="${esc(p.kullanici_adi||'')}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" data-inp="kadi"><div class="kadim muted" id="kadiM">Küçük harf, rakam, _ ve . kullanabilirsin.</div><label class="f">Hakkında</label><textarea class="inp" id="p_bio">${esc(p.bio||'')}</textarea><button class="btn pri full" style="margin-top:20px" data-act="saveProf">Kaydet</button>`,'pform','Profili düzenle','Vazgeç')},
   saveProf:async()=>{const k=$('#p_k').value.trim().toLocaleLowerCase('tr');if(!k){toast('Kullanıcı adı gerekli');return}if(!/^[a-z0-9_.]{3,20}$/.test(k)){toast('Kullanıcı adı: 3-20 karakter, küçük harf, rakam, _ ve .');return}
@@ -1556,7 +1662,7 @@ $('#avatarFile').addEventListener('change',async e=>{const f=e.target.files[0];e
   try{const im=await createImageBitmap(f),s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);
     const url=c.toDataURL('image/jpeg',.82),{error}=await sb.from('profiller').update({avatar:url}).eq('id',S.me.id);if(error)throw error;S.profile.avatar=url;render();toast('Fotoğraf güncellendi')}catch(x){fail(x)}});
 $('#audioFiles').addEventListener('change',e=>{const fs=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,'tr',{numeric:true}));e.target.value='';
-  if(fs.length)addChapters(S.addTo,fs.map(f=>({baslik:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' '),file:f})))});
+  if(!fs.length)return;if(S.upj&&!S.upj.fin){toast('Önceki yükleme bitmeden yenisi başlatılamaz');return}audSheet(S.addTo,fs)});
 $('#epubFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   const b=S.books.find(x=>x.id===S.addTo);S.busy='EPUB okunuyor…';render();
   try{const E=await epubParse(f);S.busy='';render();
