@@ -832,7 +832,7 @@ const gun=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().sl
 const safeName=n=>n.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/[^A-Za-z0-9._-]+/g,'_').slice(-80);
 let tT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2600)};
 const fail=e=>{console.error(e);toast((e&&e.message)||'İşlem yapılamadı')};
-const S={me:null,profile:null,books:[],prog:{},fav:new Set(),days:{},q:'',loaded:false,edit:false,busy:'',sheet:null,addTo:null,sched:(()=>{try{return JSON.parse(localStorage.getItem('sn.sched')||'null')}catch(e){return null}})(),txt:new Set(),pend:null,tur:'',rd:{},ltab:'fav',dbErr:'',okSay:{},myRd:new Set(),rep:null};
+const S={me:null,profile:null,books:[],prog:{},fav:new Set(),days:{},q:'',loaded:false,edit:false,busy:'',sheet:null,addTo:null,sched:(()=>{try{return JSON.parse(localStorage.getItem('sn.sched')||'null')}catch(e){return null}})(),txt:new Set(),pend:null,izSay:{},tur:'',rd:{},ltab:'fav',dbErr:'',okSay:{},myRd:new Set(),rep:null};
 try{S.oku=JSON.parse(localStorage.getItem('sn.oku')||'{}')}catch(e){S.oku={}}
 const goalSec=()=>(+localStorage.getItem('sn.goal')||30)*60;
 const dtot=k=>(S.days[k]||0)+(S.rd[k]||0);
@@ -864,6 +864,7 @@ async function loadBooks(){
   S.raw=(data||[]).map(b=>({...b,bolumler:(b.bolumler||[]).sort((x,y)=>x.sira-y.sira)}));applyVis();
   try{const d=await sb.from('sn_duyuru').select('*').eq('id',1).maybeSingle();S.duyuru=d.error?null:d.data}catch(e){S.duyuru=null}try{const T=new Set();for(let o=0;o<100000;o+=1000){const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).order('id').range(o,o+999);if(r.error)break;(r.data||[]).forEach(x=>T.add(x.id));if(!r.data||r.data.length<1000)break}S.txt=T;applyVis()}catch(e){}
   try{const r=await sb.rpc('sn_okur_sayilari');S.okSay={};(r.data||[]).forEach(x=>S.okSay[x.kitap_id]=+x.sayi)}catch(e){}
+  try{const r=await sb.rpc('sn_izlenme_sayilari');if(!r.error){S.izSay={};(r.data||[]).forEach(x=>S.izSay[x.kitap_id]={d:+x.dinlenme||0,o:+x.okunma||0})}}catch(e){}
   try{const since=new Date(Date.now()-30*864e5).toISOString();let r=await sb.from('sesli_bolumler').select('kitap_id,created_at,yayin').or(`created_at.gt.${since},yayin.gt.${since}`).limit(1000);
     if(r.error)r=await sb.from('sesli_bolumler').select('kitap_id,created_at').order('created_at',{ascending:false}).limit(500);
     S.lastCh={};if(!r.error)(r.data||[]).forEach(x=>{const k=String(x.kitap_id),pt=pubT(x);if(pt>Date.now())return;if(!S.lastCh[k]||pt>+new Date(S.lastCh[k]))S.lastCh[k]=new Date(pt).toISOString()})}catch(e){S.lastCh={}}
@@ -886,6 +887,13 @@ function markReader(kid,tur){if(!kid)return;const d=tur==='d',o=tur==='o';
     sb.from('sn_okur').upsert(row).then(r=>{if(r.error){console.error(r.error);if(yeni){S.myRd.delete(kid);S.okSay[kid]=Math.max(0,(S.okSay[kid]||1)-1)}}});return}
   if(!GRD.has(kid)){GRD.add(kid);S.okSay[kid]=(S.okSay[kid]||0)+1;try{localStorage.setItem('sn.mrd',JSON.stringify([...GRD]))}catch(e){}}
   sb.rpc('sn_misafir_okudu',{k:kid,m:misafirId(),c:cihaz(),d,o}).then(r=>{if(r.error)console.error(r.error)})}
+// Izlenme: bir bölüm 20 sn dinlenince ya da 15 sn okununca bir kez sayılır; aynı cihazda aynı bölüm 6 saatte bir
+const izTop=id=>{const z=S.izSay[id];return z?z.d+z.o:0};
+const fmtN=n=>n>=1000?new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1}).format(n):String(n);
+function izl(kid,c,t){if(!kid||!c||isAdmin())return;const key=c.id+':'+t,now=Date.now();let m={};try{m=JSON.parse(localStorage.getItem('sn.izl')||'{}')||{}}catch(e){}
+  if(m[key]&&now-m[key]<6*36e5)return;m[key]=now;const ks=Object.keys(m);if(ks.length>300)ks.sort((a,b)=>m[a]-m[b]).slice(0,ks.length-300).forEach(k=>delete m[k]);try{localStorage.setItem('sn.izl',JSON.stringify(m))}catch(e){}
+  const z=S.izSay[kid]||(S.izSay[kid]={d:0,o:0});z[t]++;
+  sb.rpc('sn_izle',{k:String(kid),b:String(c.id),t}).then(r=>{if(r.error){console.error(r.error);z[t]=Math.max(0,z[t]-1)}})}
 let setT;function saveSet(){try{localStorage.setItem('sn.oku',JSON.stringify(S.oku))}catch(e){}if(!S.me)return;clearTimeout(setT);
   setT=setTimeout(()=>{sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{rs:RS,theme:localStorage.getItem('sn.theme')||'',pal:curPal(),koi:koiPref(),goal:+localStorage.getItem('sn.goal')||30,rate:P.rate,oku:S.oku,acm:localStorage.getItem('sn.acm')==='1',nseen:+localStorage.getItem('sn.nseen')||0,npush:localStorage.getItem('sn.npush')==='1'},updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.error(r.error)})},900)}
 async function loadSet(){if(!S.me)return;const{data}=await sb.from('sn_ayar').select('ayar').eq('user_id',S.me.id).maybeSingle();const a=data&&data.ayar;if(!a)return;
@@ -924,7 +932,7 @@ function render(){
   if(sub){const b=S.books.find(x=>x.id===r.a);if(b)$('#ttl').textContent=b.baslik}
   updateMini()}
 const lbar=b=>{const p=S.prog[b.id];return p&&!p.bitti&&b.bolumler.length?`<div class="bar"><i style="width:${Math.round(p.bolum/b.bolumler.length*100)}%"></i></div>`:''};
-const lcard=b=>`<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}${isNew(b)?'<span class="nwb">Yeni</span>':''}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}<div class="m"><span>${b.bolumler.length} bölüm</span>${S.okSay[b.id]?`<span>${I.eye}${S.okSay[b.id]}</span>`:''}</div></button>`;
+const lcard=b=>`<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}${isNew(b)?'<span class="nwb">Yeni</span>':''}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}<div class="m"><span>${b.bolumler.length} bölüm</span>${izTop(b.id)||S.okSay[b.id]?`<span title="${izTop(b.id)} izlenme · ${S.okSay[b.id]||0} okur">${I.eye}${fmtN(izTop(b.id)||S.okSay[b.id])}</span>`:''}</div></button>`;
 const lrow=b=>`<button class="li" data-act="open" data-id="${b.id}">${cover(b,48)}<div class="bd"><div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}${lbar(b)}</div>${I.chev}</button>`;
 const turs=b=>(b&&b.tur||'').split(',').map(s=>s.trim()).filter(Boolean);
 const allTurs=()=>[...new Set(S.books.flatMap(turs))].sort((a,b)=>a.localeCompare(b,'tr'));
@@ -944,12 +952,12 @@ function items(){const q=S.q.toLocaleLowerCase('tr').trim();
   let sh='';
   if(!q&&!S.tur&&S.books.length>=4){
     const yeni=S.books.filter(isNew).sort((a,b)=>new Date(S.lastCh[b.id])-new Date(S.lastCh[a.id]));
-    const pop=S.books.filter(b=>S.okSay[b.id]).sort((a,b)=>S.okSay[b.id]-S.okSay[a.id]).slice(0,10);
+    const pop=S.books.filter(b=>izTop(b.id)||S.okSay[b.id]).sort((a,b)=>(izTop(b.id)-izTop(a.id))||((S.okSay[b.id]||0)-(S.okSay[a.id]||0))).slice(0,10);
     const tam=S.books.filter(b=>durumOf(b)==='tamamlandi');
     sh=(yeni.length>=2?shelfHtml('Yeni bölüm gelenler',yeni):'')+(pop.length>=3?shelfHtml('En çok dinlenenler',pop):'')+(tam.length>=2?shelfHtml('Tamamlanan seriler',tam):'');
     if(sh)sh+=`<h2 class="sec">Tüm seriler <small>${L.length}</small></h2>`}
   return sh+`<div class="grid">${L.map(lcard).join('')}</div>`}
-function featHtml(skip){const c=S.books.filter(b=>b.id!==skip&&b.bolumler.some(x=>x.dosya_url)).sort((a,b)=>(S.okSay[b.id]||0)-(S.okSay[a.id]||0)||new Date((S.lastCh||{})[b.id]||0)-new Date((S.lastCh||{})[a.id]||0));
+function featHtml(skip){const c=S.books.filter(b=>b.id!==skip&&b.bolumler.some(x=>x.dosya_url)).sort((a,b)=>(izTop(b.id)-izTop(a.id))||(S.okSay[b.id]||0)-(S.okSay[a.id]||0)||new Date((S.lastCh||{})[b.id]||0)-new Date((S.lastCh||{})[a.id]||0));
   const b=c[0];if(!b)return '';const u=safeUrl(b.kapak),d=DURUM[durumOf(b)];
   return `<button class="feat" data-act="open" data-id="${b.id}">${u?`<span class="fbg" style="background-image:url('${esc(u)}')"></span>`:`<span class="fbg" style="background:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}"></span>`}${cover(b,104)}<span class="fb2"><small>Öne çıkan seri</small><b>${esc(b.baslik)}</b><em>${esc(b.yazar||'')}${b.yazar?' · ':''}${d.ad} · ${b.bolumler.length} bölüm</em>${b.aciklama?`<span class="fd">${esc(b.aciklama)}</span>`:''}<span class="fcta" data-act="playB" data-id="${b.id}">${I.play} Dinlemeye başla</span></span></button>`}
 function vHome(){
@@ -997,7 +1005,7 @@ function vBook(id){
   const bol=`<div class="group ${S.busy?'busy':''}"><div class="gh row" style="justify-content:space-between;padding-right:12px"><span>${b.bolumler.length} bölüm</span>${adm&&b.bolumler.length?`<button class="btn sm ${S.edit?'pri':''}" style="height:30px" data-act="chEdit">${S.edit?'Bitti':'Sil / Düzenle'}</button>`:''}</div><div class="gb" style="padding-top:4px">${rows||'<div class="small muted">Bölüm yok.</div>'}</div></div>`;
   const hak=`<div class="group"><div class="gh">Hakkında</div><div class="gb"><div class="desc">${esc(b.aciklama||'Açıklama yok.')}</div>${turs(b).length?`<div class="tgs">${turs(b).map(x=>`<span class="tg">${esc(x)}</span>`).join('')}</div>`:''}<div class="small muted" style="margin-top:10px">${[b.seslendiren?'Seslendiren: '+b.seslendiren:'',tot?fmtDur(tot)+' ses':''].filter(Boolean).map(esc).join(' · ')}</div>${adm?`<button class="btn sm" style="margin-top:14px" data-act="editBook" data-id="${id}">Hakkında kısmını düzenle</button>`:''}</div></div>`;
   const yon=`<div class="group"><div class="gh">Bölüm ekle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="txtForm" data-id="${id}">Metin bölümü</button><button class="btn sm" data-act="pickAudio" data-id="${id}">Ses dosyaları</button><button class="btn sm" data-act="pickEpub" data-id="${id}">EPUB metni eşleştir</button></div></div>${schedHtml()}<div class="group"><div class="gh">EPUB / metin temizle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm red" style="width:100%" data-act="wipeTxt" data-id="${id}">EPUB'den gelen her şeyi sil</button><button class="btn sm red" data-act="delTxtCh" data-id="${id}">Sadece metni olan bölümleri sil</button><button class="btn sm red" data-act="clrTxt" data-id="${id}">Bölümlerdeki metinleri temizle</button></div><div class="gb small muted" style="padding-top:0">İlki, EPUB'den ayrı bölüm olarak gelenleri siler. İkincisi, sesli bölümlere eşleşen metinleri siler; sesler kalır.</div></div><div class="group"><div class="gh">Kitap</div><div class="gb row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="editBook" data-id="${id}">Bilgileri düzenle</button><button class="btn sm red" data-act="delBook" data-id="${id}">Kitabı sil</button></div></div>`;
-  return `<div class="bgrad" style="--c:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}"><div class="dh">${cover(b,150)}<div><h2>${esc(b.baslik)}</h2><div class="au">${esc(b.yazar||'')}</div><div class="stats"><span class="stat sdur ${DURUM[durumOf(b)].k}"><i></i>${DURUM[durumOf(b)].ad}</span>${adm?`<button class="stat" data-act="readers" data-id="${id}" title="Okurları gör">${I.users}${S.okSay[id]||0} okur</button>`:`<span class="stat">${I.users}${S.okSay[id]||0} okur</span>`}<span class="stat">${I.list}${b.bolumler.length} bölüm</span>${tot?`<span class="stat">${I.clock}${fmtDur(tot)}</span>`:''}</div></div></div></div>
+  return `<div class="bgrad" style="--c:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}"><div class="dh">${cover(b,150)}<div><h2>${esc(b.baslik)}</h2><div class="au">${esc(b.yazar||'')}</div><div class="stats"><span class="stat sdur ${DURUM[durumOf(b)].k}"><i></i>${DURUM[durumOf(b)].ad}</span>${adm?`<button class="stat" data-act="readers" data-id="${id}" title="Okurları gör">${I.users}${S.okSay[id]||0} okur</button>`:`<span class="stat">${I.users}${S.okSay[id]||0} okur</span>`}<span class="stat" title="${S.izSay[id]?`${S.izSay[id].d} dinlenme · ${S.izSay[id].o} okunma`:''}">${I.eye}${fmtN(izTop(id))} izlenme</span><span class="stat">${I.list}${b.bolumler.length} bölüm</span>${tot?`<span class="stat">${I.clock}${fmtDur(tot)}</span>`:''}</div></div></div></div>
   <div class="row bacts" style="margin:16px 0 14px;gap:8px"><button class="btn pri" style="flex:1" data-act="playB" data-id="${id}">${I.play.replace('<svg','<svg width="18" height="18"')} <span class="bl">${devam?'Devam et · Bölüm '+(p.bolum+1):'Dinle'}</span></button><button class="btn flw ${S.takip&&S.takip[id]?'on':''}" data-act="follow" data-id="${id}" aria-label="${S.takip&&S.takip[id]?'Takibi bırak':'Takip et'}" title="${S.takip&&S.takip[id]?'Takip ediliyor':'Yeni bölümlerden haberdar ol'}">${S.takip&&S.takip[id]?I.bellOn:I.bell}</button><button class="btn" data-act="fav" data-id="${id}" aria-label="Favori">${S.fav.has(id)?I.heart:I.heartO}</button>${b.bolumler.some(c=>S.txt.has(c.id))?`<button class="btn" data-act="readB" data-id="${id}" aria-label="Oku">${I.book}</button>`:''}</div>
   ${seg}${S.busy?`<div class="loading" ${S.upj&&!S.upj.fin?'data-act="upOpen" role="button" style="cursor:pointer"':''}><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?misBanner(b)+bol:tab==='hak'?hak:misBanner(b)+yon}`}
 const DN=['Pz','Pt','Sa','Ça','Pe','Cu','Ct'];
@@ -1059,14 +1067,24 @@ async function loadPanel(tab){const el=$('#pBody');if(!el)return;
     const D=data||{},T=D.toplam||{},G=D.gunluk||[],Y=D.yeni_okur||[],bugun=G[G.length-1]||{},w7=G.slice(-7).reduce((a,x)=>a+(+x.dinleme||0)+(+x.okuma||0),0);S.pSk=+T.sikayet||0;
     const dt=d=>new Date(d.gun+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'short'}),mn=s=>Math.round((+s||0)/60);
     const K=[[T.uye||0,'Üye'],[(+T.okur_uye||0)+(+T.okur_misafir||0),'Toplam okur',`${T.okur_uye||0} üye · ${T.okur_misafir||0} misafir`],[bugun.aktif||0,'Bugün aktif üye'],[fmtDur(w7),'Son 7 gün dinleme + okuma'],[T.yorum_7||0,'Son 7 gün yorum',`toplam ${T.yorum||0}`],[T.takip||0,'Takip',`${T.favori||0} favori`]];
+    let Z=[],ZB=[],zerr='';try{const since=new Date(Date.now()-29*864e5).toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});const rows=[];
+      for(let o=0;o<50000;o+=1000){const r=await sb.from('sn_izlenme').select('kitap_id,bolum_id,gun,dinlenme,okunma').gte('gun',since).range(o,o+999);if(r.error){zerr=r.error.message;break}rows.push(...(r.data||[]));if(!r.data||r.data.length<1000)break}
+      const byG={};rows.forEach(x=>{const g=byG[x.gun]||(byG[x.gun]={d:0,o:0});g.d+=x.dinlenme;g.o+=x.okunma});
+      for(let k=29;k>=0;k--){const g=new Date(Date.now()-k*864e5).toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});Z.push({gun:g,d:(byG[g]||{}).d||0,o:(byG[g]||{}).o||0})}
+      const byB={};rows.forEach(x=>{const k=x.kitap_id+'|'+x.bolum_id,v=byB[k]||(byB[k]={k:x.kitap_id,c:x.bolum_id,n:0});v.n+=x.dinlenme+x.okunma});
+      ZB=Object.values(byB).sort((a,b)=>b.n-a.n).slice(0,10).map(v=>{const bk=S.raw.find(x=>String(x.id)===v.k),ci=bk?bk.bolumler.findIndex(c=>String(c.id)===v.c):-1;return {...v,bk,ci}}).filter(v=>v.bk&&v.ci>=0)}catch(e){zerr=e.message||'hata'}
+    if(!$('#pBody'))return;const z7=Z.slice(-7).reduce((a,x)=>({d:a.d+x.d,o:a.o+x.o}),{d:0,o:0});
+    K.splice(1,0,[fmtN(z7.d+z7.o),'Son 7 gün izlenme',`${z7.d} dinlenme · ${z7.o} okunma`]);
     const kb=(D.kitaplar||[]).map(k=>({...k,b:S.raw.find(x=>String(x.id)===String(k.kitap_id))})).filter(k=>k.b).sort((a,b)=>b.okur-a.okur);
     S.pKon=D.konum||[];S.pBook=S.pBook&&kb.some(k=>String(k.b.id)===S.pBook)?S.pBook:(kb[0]&&String(kb[0].b.id));
     el.innerHTML=`<div class="kpis">${K.map(([v,l,s])=>`<div class="kpi"><b>${esc(v)}</b><span>${l}</span>${s?`<small>${esc(s)}</small>`:''}</div>`).join('')}</div>
-     <div class="group"><div class="gh">Günlük dinleme + okuma (dakika) · son 30 gün</div><div class="gb">${bars(G,d=>mn((+d.dinleme||0)+(+d.okuma||0)),dt,d=>`${dt(d)}\nDinleme ${mn(d.dinleme)} dk · Okuma ${mn(d.okuma)} dk\n${d.aktif||0} aktif üye`)}
+     <div class="group"><div class="gh">Günlük izlenme · son 30 gün</div><div class="gb">${zerr?`<p class="small" style="color:var(--red)">İzlenme okunamadı: ${esc(zerr)}. Kurulum SQL'ini çalıştır.</p>`:bars(Z,d=>d.d+d.o,dt,d=>`${dt(d)}\n${d.d} dinlenme · ${d.o} okunma`)}
+      ${ZB.length?`<details class="tv"><summary>En çok izlenen bölümler (30 gün)</summary><table class="ptbl"><tr><th>Bölüm</th><th>İzlenme</th></tr>${ZB.map(v=>`<tr><td>${esc(v.bk.baslik)} · ${v.ci+1}. ${esc(chTitle(v.bk.bolumler[v.ci],v.ci))}</td><td>${v.n}</td></tr>`).join('')}</table></details>`:''}</div></div>
+     <div class="group"><div class="gh">Günlük dinleme + okuma (dakika, üyeler) · son 30 gün</div><div class="gb">${bars(G,d=>mn((+d.dinleme||0)+(+d.okuma||0)),dt,d=>`${dt(d)}\nDinleme ${mn(d.dinleme)} dk · Okuma ${mn(d.okuma)} dk\n${d.aktif||0} aktif üye`)}
       <details class="tv"><summary>Tablo olarak gör</summary><table class="ptbl"><tr><th>Gün</th><th>Dinleme</th><th>Okuma</th><th>Aktif</th></tr>${G.slice().reverse().map(d=>`<tr><td>${dt(d)}</td><td>${mn(d.dinleme)} dk</td><td>${mn(d.okuma)} dk</td><td>${d.aktif||0}</td></tr>`).join('')}</table></details></div></div>
      <div class="group"><div class="gh">Yeni okurlar · son 30 gün</div><div class="gb">${bars(Y,d=>(+d.uye||0)+(+d.misafir||0),dt,d=>`${dt(d)}\n${d.uye||0} üye · ${d.misafir||0} misafir`)}
       <details class="tv"><summary>Tablo olarak gör</summary><table class="ptbl"><tr><th>Gün</th><th>Üye</th><th>Misafir</th></tr>${Y.slice().reverse().map(d=>`<tr><td>${dt(d)}</td><td>${d.uye||0}</td><td>${d.misafir||0}</td></tr>`).join('')}</table></details></div></div>
-     <div class="group"><div class="gh">Seriler</div><div class="gb" style="overflow-x:auto"><table class="ptbl"><tr><th>Seri</th><th>Okur</th><th>Takip</th><th>Favori</th><th>Yorum</th></tr>${kb.map(k=>`<tr><td>${esc(k.b.baslik)}</td><td>${k.okur}</td><td>${k.takip}</td><td>${k.favori}</td><td>${k.yorum}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Henüz veri yok.</td></tr>'}</table></div></div>
+     <div class="group"><div class="gh">Seriler</div><div class="gb" style="overflow-x:auto"><table class="ptbl"><tr><th>Seri</th><th>İzlenme</th><th>Okur</th><th>Takip</th><th>Favori</th><th>Yorum</th></tr>${kb.map(k=>`<tr><td>${esc(k.b.baslik)}</td><td>${izTop(k.b.id)}</td><td>${k.okur}</td><td>${k.takip}</td><td>${k.favori}</td><td>${k.yorum}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Henüz veri yok.</td></tr>'}</table></div></div>
      <div class="group"><div class="gh">Üyeler şu an hangi bölümlerde</div><div class="gb">${kb.length>1?`<div class="filters" style="margin:0 -16px 6px;padding:0 16px">${kb.map(k=>`<button class="${String(k.b.id)===S.pBook?'on':''}" data-act="pBook" data-k="${esc(String(k.b.id))}">${esc(k.b.baslik)}</button>`).join('')}</div>`:''}<div id="pKon">${konHtml()}</div></div></div>`;
     skLabel();return}
   if(tab==='sk'){const r=await sb.from('sn_sikayet').select('yorum_id,sebep,created_at,user_id').order('created_at',{ascending:false}).limit(500);if(!$('#pBody'))return;
@@ -1299,7 +1317,7 @@ function splitText(t){const out=[];t.split(/\n+/).forEach(p=>{(p.match(/[^.!?…
 function stopAll(){au.pause();speechSynthesis.cancel();P.playing=false}
 function persist(){if(!P.id||P.done)return;saveProg(P.id,P.ch,P.mode==='a'?(au.currentTime||0):P.ci,false);flush()}
 const audIdx=(b,from,d=1)=>{for(let i=from;i>=0&&i<b.bolumler.length;i+=d)if(b.bolumler[i].dosya_url)return i;return -1};
-function loadCh(b,ch,st,noPlay){const c=b.bolumler[ch];P.id=b.id;P.ch=ch;P.mode='a';P.adv=false;P.done=false;P.outro=false;au.onerror=null;P.playing=false;
+function loadCh(b,ch,st,noPlay){const c=b.bolumler[ch];P.id=b.id;P.ch=ch;P.lsn=0;P.lt=null;P.izd=false;P.mode='a';P.adv=false;P.done=false;P.outro=false;au.onerror=null;P.playing=false;
   au.onloadedmetadata=()=>{au.playbackRate=P.rate;if(st&&st<au.duration-3)au.currentTime=st;posState()};
   au.src=c.dosya_url;au.playbackRate=P.rate;
   const pr=noPlay?null:au.play();if(pr&&pr.then)pr.then(()=>{P.wait=false}).catch(()=>{P.wait=true;if(!document.hidden)toast('Oynatmak için tekrar dokun')});
@@ -1339,7 +1357,9 @@ au.addEventListener('play',()=>{updateMini();refreshPlayer()});
 au.addEventListener('playing',()=>{P.wait=false;try{navigator.mediaSession.playbackState='playing'}catch(e){}posState()});
 au.addEventListener('pause',()=>{try{if(!au.ended)navigator.mediaSession.playbackState='paused'}catch(e){}});
 ['ratechange','seeked','durationchange'].forEach(ev=>au.addEventListener(ev,posState));
-au.addEventListener('timeupdate',()=>{if(!P.adv&&P.mode==='a'&&au.duration&&isFinite(au.duration)&&au.currentTime>=au.duration-.15&&au.paused)ended()});
+au.addEventListener('timeupdate',()=>{if(P.mode==='a'&&!P.outro&&!P.izd&&!au.paused){const ct=au.currentTime;if(P.lt!=null){const d=ct-P.lt;if(d>0&&d<2)P.lsn+=d}P.lt=ct;
+    if(P.lsn>=20||(au.duration&&isFinite(au.duration)&&au.duration<25&&ct>=au.duration-1)){P.izd=true;const b=S.books.find(x=>x.id===P.id);if(b)izl(b.id,b.bolumler[P.ch],'d')}}else if(au.paused)P.lt=null;
+  if(!P.adv&&P.mode==='a'&&au.duration&&isFinite(au.duration)&&au.currentTime>=au.duration-.15&&au.paused)ended()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&P.wait&&P.id&&au.paused&&!au.ended)au.play().then(()=>{P.wait=false}).catch(()=>{})});
 function toggle(){if(!P.id)return;
   if(P.mode==='a'){au.paused?au.play():au.pause()}
@@ -1421,7 +1441,7 @@ function drawReader(){const B=$('#rB'),c=curCh();if(!c)return;const y=B.scrollTo
   B.innerHTML=`<h1>${esc(c.baslik||'Bölüm '+(i+1))}</h1>`+(RD.paras.length?RD.paras.map((x,k)=>`<p data-pi="${k}" class="${RP===k&&!$('#rCm').hidden?'sel':''}">${esc(x)}${RS.pc&&cnt[k]?`<span class="pb">${I.msg} ${cnt[k]}</span>`:''}</p>`).join(''):'<p class="muted">Bu bölümün metni yok.</p>')
    +`<div class="rcmsec"><div class="rxrow" data-b="${c.id}">${rxHtml(c.id)}</div><h3>Bölüm yorumları · <span id="cmN-c">${chN}</span></h3>${cmIn('c')}<div id="cmL-c">${cmList(ch,all,'c')}</div></div><div class="rend"><button data-act="rnav" data-d="-1">‹ Önceki</button><button class="pri" data-act="rnav" data-d="1">Sonraki bölüm ›</button></div>`;
   B.scrollTop=y}
-async function openReader(id,i){const b=S.books.find(x=>x.id===id),c=b&&b.bolumler[i];if(!c)return;RD={id,i,ready:false,paras:[]};RP=-1;S.rep=null;markReader(id,'o');
+async function openReader(id,i){const b=S.books.find(x=>x.id===id),c=b&&b.bolumler[i];if(!c)return;clearTimeout(window.izRT);window.izRT=setTimeout(()=>{const r=$('#reader');if(RD&&RD.id===id&&RD.i===i&&r&&!r.hidden&&!document.hidden)izl(id,c,'o')},15000);RD={id,i,ready:false,paras:[]};RP=-1;S.rep=null;markReader(id,'o');
   const r=$('#reader');r.hidden=false;r.classList.remove('rhide');$('#rSet').hidden=true;$('#rList').hidden=true;$('#rCm').hidden=true;document.body.style.overflow='hidden';
   $('#rT').textContent=b.baslik;$('#rPlay').hidden=!c.dosya_url;applyRs();
   const B=$('#rB');B.innerHTML='<div class="loading"><span class="spin"></span></div>';
