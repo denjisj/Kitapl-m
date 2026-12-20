@@ -585,6 +585,8 @@ header.sub .hbell{display:none}
 .upb{padding:14px;border-radius:14px;background:var(--fill)}.upt{display:flex;justify-content:space-between;font-size:14.5px;font-variant-numeric:tabular-nums}.upg{height:6px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden}.upg i{display:block;height:100%;background:var(--ac);border-radius:9px;transition:width .3s}
 .misb{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:0 0 12px;border-radius:14px;background:var(--ac-soft);border:1px solid rgba(var(--acr),.35)}.misb>svg{width:20px;height:20px;flex:none;color:var(--ac)}.misb>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px}.misb span{font-size:12.5px;color:var(--mu)}
 .chx .pubn{flex:none;gap:5px;padding-left:10px;padding-right:10px}.chx .pubn svg{width:14px;height:14px}
+.ch .pk{flex:none;display:inline-flex;align-items:center;gap:3px;margin-right:2px;color:var(--mu2);font-variant-numeric:tabular-nums}.ch .pk svg{width:13px;height:13px}
+.rmeta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:-6px 0 22px;font:500 13px/1.4 var(--sans);color:var(--mu)}.rmeta:empty{display:none}.rmeta span{display:inline-flex;align-items:center;gap:5px}.rmeta svg{width:15px;height:15px;opacity:.85}
 </style>
 </head>
 <body>
@@ -893,7 +895,19 @@ const fmtN=n=>n>=1000?new Intl.NumberFormat('tr-TR',{notation:'compact',maximumF
 function izl(kid,c,t){if(!kid||!c||isAdmin())return;const key=c.id+':'+t,now=Date.now();let m={};try{m=JSON.parse(localStorage.getItem('sn.izl')||'{}')||{}}catch(e){}
   if(m[key]&&now-m[key]<6*36e5)return;m[key]=now;const ks=Object.keys(m);if(ks.length>300)ks.sort((a,b)=>m[a]-m[b]).slice(0,ks.length-300).forEach(k=>delete m[k]);try{localStorage.setItem('sn.izl',JSON.stringify(m))}catch(e){}
   const z=S.izSay[kid]||(S.izSay[kid]={d:0,o:0});z[t]++;
-  sb.rpc('sn_izle',{k:String(kid),b:String(c.id),t}).then(r=>{if(r.error){console.error(r.error);z[t]=Math.max(0,z[t]-1)}})}
+  sb.rpc('sn_izle',{k:String(kid),b:String(c.id),t,m:S.me?null:misafirId()}).then(r=>{if(r.error){console.error(r.error);z[t]=Math.max(0,z[t]-1)}})}
+// Bölüm başına kaç kişi dinledi / okudu (kitap açılınca yüklenir, 2 dk önbellek)
+const BS={};
+function bsEnsure(kid){if(!kid)return;const o=BS[kid];if(o&&(o.ld||Date.now()-o.t<12e4))return;BS[kid]={t:o?o.t:0,m:o?o.m:{},ld:true};bsLoad(kid)}
+async function bsLoad(kid){const m={};try{for(let o=0;o<20000;o+=1000){const r=await sb.rpc('sn_bolum_sayilari',{k:String(kid)}).range(o,o+999);if(r.error){console.error(r.error);break}(r.data||[]).forEach(x=>m[x.bolum_id]={d:+x.dinleyen||0,o:+x.okuyan||0,k:+x.kisi||0,iz:+x.izlenme||0});if(!r.data||r.data.length<1000)break}}catch(e){}
+  BS[kid]={t:Date.now(),m,ld:false};const r=R(),b=S.books.find(x=>x.id===kid);if(!b)return;
+  if(r.n==='kitap'&&r.id===kid){const el=$('#chRows');if(el)el.innerHTML=chView(b)}
+  if(RD&&RD.id===kid&&!$('#reader').hidden){const el=$('#rMeta'),c=curCh();if(el&&c)el.innerHTML=bsLine(kid,c.id,'o')}
+  if(P.id===kid)refreshPlayer()}
+const bsOf=(kid,cid)=>{const o=BS[kid];return o&&o.m[cid]||null};
+function bsLine(kid,cid,pref){const z=bsOf(kid,cid);if(!z||!z.k)return '';const a=[];
+  const D=z.d?`<span>${I.head}${fmtN(z.d)} kişi dinledi</span>`:'',O=z.o?`<span>${I.book}${fmtN(z.o)} kişi okudu</span>`:'';
+  (pref==='o'?[O,D]:[D,O]).forEach(x=>x&&a.push(x));if(z.iz)a.push(`<span>${I.eye}${fmtN(z.iz)} izlenme</span>`);return a.join('')}
 let setT;function saveSet(){try{localStorage.setItem('sn.oku',JSON.stringify(S.oku))}catch(e){}if(!S.me)return;clearTimeout(setT);
   setT=setTimeout(()=>{sb.from('sn_ayar').upsert({user_id:S.me.id,ayar:{rs:RS,theme:localStorage.getItem('sn.theme')||'',pal:curPal(),koi:koiPref(),goal:+localStorage.getItem('sn.goal')||30,rate:P.rate,oku:S.oku,acm:localStorage.getItem('sn.acm')==='1',nseen:+localStorage.getItem('sn.nseen')||0,npush:localStorage.getItem('sn.npush')==='1'},updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.error(r.error)})},900)}
 async function loadSet(){if(!S.me)return;const{data}=await sb.from('sn_ayar').select('ayar').eq('user_id',S.me.id).maybeSingle();const a=data&&data.ayar;if(!a)return;
@@ -982,9 +996,10 @@ function vLib(){
 const fmtDT=d=>new Date(d).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const chTitle=(c,i)=>{const s=(c.baslik||'').trim(),r=s.replace(/^\d+\s*[.\-:)]?\s*(b[öo]l[üu]m|chapter)?\s*[.\-:]?\s*/i,'').trim();return r&&r!==s&&/^\d/.test(s)?r:(s||'Bölüm '+(i+1))};
 function chRow(b,i,p){const c=b.bolumler[i],id=b.id,ttl=esc(chTitle(c,i));
-  if(!c.dosya_url)return `<button class="ch" data-act="read" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span><small${c.sesY?' class="sch" title="Sesli hâli bu tarihte yayınlanacak"':''}>${c.sesY?`${I.head} ${esc(fmtDT(c.sesY))}`:`${I.book} metin`}</small></button>`;
+  const z=bsOf(id,c.id),pk=z&&z.k?`<small class="pk" title="${z.d} kişi dinledi · ${z.o} kişi okudu">${I.users}${fmtN(z.k)}</small>`:'';
+  if(!c.dosya_url)return `<button class="ch" data-act="read" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span>${pk}<small${c.sesY?' class="sch" title="Sesli hâli bu tarihte yayınlanacak"':''}>${c.sesY?`${I.head} ${esc(fmtDT(c.sesY))}`:`${I.book} metin`}</small></button>`;
   const sc=isSched(c)?`<small class="sch">${I.cal} ${esc(fmtDT(c.yayin))}</small>`:`<small>${I.head} ${c.sure?fmtT(c.sure):''}</small>`;
-  return `<div class="chw"><button class="ch ${p&&p.bolum===i&&!p.bitti?'on':''} ${isSched(c)?'schd':''}" data-act="playCh" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span>${sc}</button>${S.txt.has(c.id)?`<button class="rdb" data-act="read" data-id="${id}" data-i="${i}" aria-label="Metni oku">${I.book}</button>`:''}</div>`}
+  return `<div class="chw"><button class="ch ${p&&p.bolum===i&&!p.bitti?'on':''} ${isSched(c)?'schd':''}" data-act="playCh" data-id="${id}" data-i="${i}"><span class="n">${i+1}</span><span>${ttl}</span>${pk}${sc}</button>${S.txt.has(c.id)?`<button class="rdb" data-act="read" data-id="${id}" data-i="${i}" aria-label="Metni oku">${I.book}</button>`:''}</div>`}
 const GS=50;
 function chGroup(b){if(S.chg&&S.chg[b.id]!=null)return S.chg[b.id];const p=S.prog[b.id];return p&&!p.bitti?Math.floor(Math.min(p.bolum,b.bolumler.length-1)/GS):0}
 function chView(b){const p=S.prog[b.id],adm=isAdmin(),q=(S.chq&&S.chq.b===b.id?S.chq.v:'').trim().toLocaleLowerCase('tr');let idx;
@@ -997,7 +1012,7 @@ function chTools(b){const n=b.bolumler.length;if(n<=20)return '';const g=chGroup
   const gr=n>GS?`<div class="filters" id="chGr">${Array.from({length:Math.ceil(n/GS)},(_,k)=>`<button class="${!qv&&k===g?'on':''}" data-act="chg" data-id="${b.id}" data-k="${k}">${k*GS+1}–${Math.min(n,(k+1)*GS)}</button>`).join('')}</div>`:'';
   return `<div class="chtools"><div class="search">${I.search}<input data-inp="chq" data-id="${b.id}" placeholder="Bölüm numarası veya adı ara" value="${esc(qv)}" inputmode="search"></div>${gr}${p&&!p.bitti?`<div class="row"><span class="small muted">Kaldığın yer: Bölüm ${p.bolum+1}</span><button class="btn sm" data-act="chGo" data-id="${b.id}">Kaldığım yere git</button></div>`:''}</div>`}
 function vBook(id){
-  if(!S.loaded)return LOAD;const b=S.books.find(x=>x.id===id);if(!b)return '<div class="empty">Kitap bulunamadı.</div>';
+  if(!S.loaded)return LOAD;const b=S.books.find(x=>x.id===id);if(!b)return '<div class="empty">Kitap bulunamadı.</div>';setTimeout(()=>bsEnsure(id),0);
   const p=S.prog[id],tot=b.bolumler.reduce((s,c)=>s+(c.sure||0),0),adm=isAdmin(),devam=p&&!p.bitti&&(p.saniye>5||p.bolum);
   const tab=S.btab==='hak'?'hak':(S.btab==='yon'&&adm?'yon':'bol');
   const seg=`<div class="seg">${[['bol','Bölümler'],['hak','Hakkında'],...(adm?[['yon','Yönet']]:[])].map(([k,n])=>`<button class="${tab===k?'on':''}" data-act="btab" data-k="${k}">${n}</button>`).join('')}</div>`;
@@ -1383,7 +1398,7 @@ function updateMini(light){const m=$('#mini'),b=P.id&&S.books.find(x=>x.id===P.i
 const lblHtml=b=>{const u=safeUrl(b.kapak);return u?`<img src="${esc(u)}" alt="" onerror="this.remove()">`:`<span class="lph" style="background:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}">${esc(((b.baslik||'?').trim()[0]||'?').toLocaleUpperCase('tr'))}</span>`};
 const ARM='<svg class="arm" viewBox="0 0 60 210" aria-hidden="true"><circle cx="30" cy="23" r="18" fill="#c9cfc3"/><circle cx="30" cy="23" r="8" fill="#6f7f7b"/><path d="M30 23 L31 150 Q31 166 22 178" fill="none" stroke="#dcdfd2" stroke-width="5.5" stroke-linecap="round"/><rect x="9" y="172" width="22" height="26" rx="5" fill="#a8b2aa" transform="rotate(28 20 185)"/></svg>';
 function openPlayer(){const b=S.books.find(x=>x.id===P.id);if(!b)return;
-  sheet(`<div class="player"><div class="vinyl ${isPlaying()&&!P.outro?'on':''}" id="plVinyl"><div class="disc"><div class="lbl">${lblHtml(b)}</div></div>${ARM}</div><h2>${esc(b.baslik)}</h2><div class="muted" style="margin-top:4px">${esc(b.yazar||'')}</div><div id="plCh" class="small" style="color:var(--act);margin-top:4px"></div>
+  sheet(`<div class="player"><div class="vinyl ${isPlaying()&&!P.outro?'on':''}" id="plVinyl"><div class="disc"><div class="lbl">${lblHtml(b)}</div></div>${ARM}</div><h2>${esc(b.baslik)}</h2><div class="muted" style="margin-top:4px">${esc(b.yazar||'')}</div><div id="plCh" class="small" style="color:var(--act);margin-top:4px"></div>${(bsEnsure(b.id),'')}
   <div class="seekw"><i class="wt"></i><i class="wv" id="plWave"></i><i class="knob" id="plKnob"></i><input type="range" id="plSeek" min="0" max="1000" value="0" data-inp="seek" aria-label="Konum"></div><div class="times"><span id="plC">0:00</span><span id="plR"></span></div>
   <div class="ctl"><button class="skp" data-act="skip" data-s="-15">${I.rew}<em>15</em></button><button class="big" data-act="toggle" id="plBtn"></button><button class="skp" data-act="skip" data-s="30">${I.ffw}<em>30</em></button></div>
   <div class="row" style="justify-content:center;gap:8px"><button class="chip2" data-act="rate" id="plRate">${P.rate}×</button><button class="chip2" data-act="sleep" id="plSleep">Uyku</button></div>
@@ -1394,7 +1409,7 @@ function openPlayer(){const b=S.books.find(x=>x.id===P.id);if(!b)return;
 function refreshPlayer(light){if(S.sheet!=='player')return;const b=S.books.find(x=>x.id===P.id);if(!b)return;{const v=$('#plVinyl');if(v)v.classList.toggle('on',isPlaying())}const s=$('#plSeek');
   if(s&&document.activeElement!==s)s.value=frac()*1000;{const f=(s?s.value/1000:frac())*100,wv=$('#plWave'),kn=$('#plKnob');if(wv){wv.style.width=f+'%';wv.classList.toggle('on',isPlaying())}if(kn)kn.style.left=f+'%'}
   $('#plC').textContent=P.mode==='a'?fmtT(au.currentTime):`%${Math.round(frac()*100)}`;$('#plR').textContent=P.mode==='a'?'-'+fmtT((au.duration||0)-au.currentTime):'tarayıcı sesi';
-  if(light)return;$('#plBtn').innerHTML=isPlaying()?I.pause:I.play;$('#plCh').textContent=`Bölüm ${P.ch+1} / ${b.bolumler.length}`;
+  if(light)return;$('#plBtn').innerHTML=isPlaying()?I.pause:I.play;{const z=bsOf(b.id,(b.bolumler[P.ch]||{}).id);$('#plCh').textContent=`Bölüm ${P.ch+1} / ${b.bolumler.length}`+(z&&z.d?` · ${fmtN(z.d)} kişi dinledi`:'')}
   $('#plSleep').textContent=P.sleepM==='ch'?'Uyku · bölüm sonu':P.sleepAt?`Uyku · ${Math.max(1,Math.round((P.sleepAt-Date.now())/60000))} dk`:'Uyku'}
 
 /* ---------- olaylar ---------- */
@@ -1438,10 +1453,10 @@ function applyRs(){const B=$('#rB');$('#reader').dataset.th=RS.th;$('#reader').c
 function rUpd(){const B=$('#rB'),b=S.books.find(x=>x.id===RD.id);if(!b)return;const m=B.scrollHeight-B.clientHeight,pc=m>0?Math.min(100,Math.round(B.scrollTop/m*100)):100;$('#rProg').style.width=pc+'%';$('#rN').textContent=`${RD.i+1}/${b.bolumler.length} · %${pc}`}
 function drawReader(){const B=$('#rB'),c=curCh();if(!c)return;const y=B.scrollTop,all=CM[c.id]||[],cnt={};all.forEach(x=>{if(x.parag!=null)cnt[x.parag]=(cnt[x.parag]||0)+1});
   const ch=all.filter(x=>x.parag==null&&!x.ust_id),chN=all.filter(x=>x.parag==null).length,i=RD.i;
-  B.innerHTML=`<h1>${esc(c.baslik||'Bölüm '+(i+1))}</h1>`+(RD.paras.length?RD.paras.map((x,k)=>`<p data-pi="${k}" class="${RP===k&&!$('#rCm').hidden?'sel':''}">${esc(x)}${RS.pc&&cnt[k]?`<span class="pb">${I.msg} ${cnt[k]}</span>`:''}</p>`).join(''):'<p class="muted">Bu bölümün metni yok.</p>')
+  B.innerHTML=`<h1>${esc(c.baslik||'Bölüm '+(i+1))}</h1><div class="rmeta" id="rMeta">${bsLine(RD.id,c.id,'o')}</div>`+(RD.paras.length?RD.paras.map((x,k)=>`<p data-pi="${k}" class="${RP===k&&!$('#rCm').hidden?'sel':''}">${esc(x)}${RS.pc&&cnt[k]?`<span class="pb">${I.msg} ${cnt[k]}</span>`:''}</p>`).join(''):'<p class="muted">Bu bölümün metni yok.</p>')
    +`<div class="rcmsec"><div class="rxrow" data-b="${c.id}">${rxHtml(c.id)}</div><h3>Bölüm yorumları · <span id="cmN-c">${chN}</span></h3>${cmIn('c')}<div id="cmL-c">${cmList(ch,all,'c')}</div></div><div class="rend"><button data-act="rnav" data-d="-1">‹ Önceki</button><button class="pri" data-act="rnav" data-d="1">Sonraki bölüm ›</button></div>`;
   B.scrollTop=y}
-async function openReader(id,i){const b=S.books.find(x=>x.id===id),c=b&&b.bolumler[i];if(!c)return;clearTimeout(window.izRT);window.izRT=setTimeout(()=>{const r=$('#reader');if(RD&&RD.id===id&&RD.i===i&&r&&!r.hidden&&!document.hidden)izl(id,c,'o')},15000);RD={id,i,ready:false,paras:[]};RP=-1;S.rep=null;markReader(id,'o');
+async function openReader(id,i){const b=S.books.find(x=>x.id===id),c=b&&b.bolumler[i];if(!c)return;clearTimeout(window.izRT);window.izRT=setTimeout(()=>{const r=$('#reader');if(RD&&RD.id===id&&RD.i===i&&r&&!r.hidden&&!document.hidden)izl(id,c,'o')},15000);RD={id,i,ready:false,paras:[]};RP=-1;S.rep=null;markReader(id,'o');bsEnsure(id);
   const r=$('#reader');r.hidden=false;r.classList.remove('rhide');$('#rSet').hidden=true;$('#rList').hidden=true;$('#rCm').hidden=true;document.body.style.overflow='hidden';
   $('#rT').textContent=b.baslik;$('#rPlay').hidden=!c.dosya_url;applyRs();
   const B=$('#rB');B.innerHTML='<div class="loading"><span class="spin"></span></div>';
