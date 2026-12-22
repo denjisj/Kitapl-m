@@ -860,10 +860,10 @@ const isSched=c=>!!c.yayin&&new Date(c.yayin)>new Date();
 function applyVis(){const adm=isAdmin(),T=S.txt||new Set();S.books=(S.raw||[]).map(b=>({...b,bolumler:adm?b.bolumler:b.bolumler.filter(c=>!isSched(c)||T.has(c.id)).map(c=>isSched(c)?{...c,dosya_url:'',sure:null,sesY:c.yayin}:c)}))}
 const pubT=c=>Math.max(+new Date(c.created_at||0),c.yayin?+new Date(c.yayin):0);
 async function loadBooks(){
-  let{data,error}=await sb.from('sesli_kitaplar').select('*, bolumler:sesli_bolumler(id,sira,baslik,sure,dosya_url,yayin)').order('created_at',{ascending:false});
-  if(error){const r2=await sb.from('sesli_kitaplar').select('*, bolumler:sesli_bolumler(id,sira,baslik,sure,dosya_url)').order('created_at',{ascending:false});data=r2.data;error=r2.error}
-  if(error)fail(error);
-  S.raw=(data||[]).map(b=>({...b,bolumler:(b.bolumler||[]).sort((x,y)=>x.sira-y.sira)}));applyVis();
+  const{data,error}=await sb.from('sesli_kitaplar').select('*').order('created_at',{ascending:false});if(error)fail(error);
+  let chs=[];try{chs=await loadChapters()}catch(e){fail(e)}
+  const by={};chs.forEach(c=>{const k=String(c.kitap_id);(by[k]||(by[k]=[])).push(c)});
+  S.raw=(data||[]).map(b=>{const{bolumler:_x,...rest}=b;return{...rest,bolumler:(by[String(b.id)]||[]).sort(chOrder)}});applyVis();
   try{const d=await sb.from('sn_duyuru').select('*').eq('id',1).maybeSingle();S.duyuru=d.error?null:d.data}catch(e){S.duyuru=null}try{const T=new Set();for(let o=0;o<100000;o+=1000){const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).order('id').range(o,o+999);if(r.error)break;(r.data||[]).forEach(x=>T.add(x.id));if(!r.data||r.data.length<1000)break}S.txt=T;applyVis()}catch(e){}
   try{const r=await sb.rpc('sn_okur_sayilari');S.okSay={};(r.data||[]).forEach(x=>S.okSay[x.kitap_id]=+x.sayi)}catch(e){}
   try{const r=await sb.rpc('sn_izlenme_sayilari');if(!r.error){S.izSay={};(r.data||[]).forEach(x=>S.izSay[x.kitap_id]={d:+x.dinlenme||0,o:+x.okunma||0})}}catch(e){}
@@ -891,6 +891,7 @@ function markReader(kid,tur){if(!kid)return;const d=tur==='d',o=tur==='o';
   sb.rpc('sn_misafir_okudu',{k:kid,m:misafirId(),c:cihaz(),d,o}).then(r=>{if(r.error)console.error(r.error)})}
 // Izlenme: bir bölüm 20 sn dinlenince ya da 15 sn okununca bir kez sayılır; aynı cihazda aynı bölüm 6 saatte bir
 const izTop=id=>{const z=S.izSay[id];return z?z.d+z.o:0};
+const fmtI=n=>Number(n||0).toLocaleString('tr-TR');
 const fmtN=n=>n>=1000?new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1}).format(n):String(n);
 function izl(kid,c,t){if(!kid||!c||isAdmin())return;const key=c.id+':'+t,now=Date.now();let m={};try{m=JSON.parse(localStorage.getItem('sn.izl')||'{}')||{}}catch(e){}
   if(m[key]&&now-m[key]<6*36e5)return;m[key]=now;const ks=Object.keys(m);if(ks.length>300)ks.sort((a,b)=>m[a]-m[b]).slice(0,ks.length-300).forEach(k=>delete m[k]);try{localStorage.setItem('sn.izl',JSON.stringify(m))}catch(e){}
@@ -1022,7 +1023,7 @@ function vBook(id){
   const yon=`<div class="group"><div class="gh">Bölüm ekle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="txtForm" data-id="${id}">Metin bölümü</button><button class="btn sm" data-act="pickAudio" data-id="${id}">Ses dosyaları</button><button class="btn sm" data-act="pickEpub" data-id="${id}">EPUB metni eşleştir</button></div></div>${schedHtml()}<div class="group"><div class="gh">EPUB / metin temizle</div><div class="gb row" style="flex-wrap:wrap;gap:8px"><button class="btn sm red" style="width:100%" data-act="wipeTxt" data-id="${id}">EPUB'den gelen her şeyi sil</button><button class="btn sm red" data-act="delTxtCh" data-id="${id}">Sadece metni olan bölümleri sil</button><button class="btn sm red" data-act="clrTxt" data-id="${id}">Bölümlerdeki metinleri temizle</button></div><div class="gb small muted" style="padding-top:0">İlki, EPUB'den ayrı bölüm olarak gelenleri siler. İkincisi, sesli bölümlere eşleşen metinleri siler; sesler kalır.</div></div><div class="group"><div class="gh">Kitap</div><div class="gb row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="editBook" data-id="${id}">Bilgileri düzenle</button><button class="btn sm red" data-act="delBook" data-id="${id}">Kitabı sil</button></div></div>`;
   return `<div class="bgrad" style="--c:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}"><div class="dh">${cover(b,150)}<div><h2>${esc(b.baslik)}</h2><div class="au">${esc(b.yazar||'')}</div><div class="stats"><span class="stat sdur ${DURUM[durumOf(b)].k}"><i></i>${DURUM[durumOf(b)].ad}</span>${adm?`<button class="stat" data-act="readers" data-id="${id}" title="Okurları gör">${I.users}${S.okSay[id]||0} okur</button>`:`<span class="stat">${I.users}${S.okSay[id]||0} okur</span>`}<span class="stat" title="${S.izSay[id]?`${S.izSay[id].d} dinlenme · ${S.izSay[id].o} okunma`:''}">${I.eye}${fmtN(izTop(id))} izlenme</span><span class="stat">${I.list}${b.bolumler.length} bölüm</span>${tot?`<span class="stat">${I.clock}${fmtDur(tot)}</span>`:''}</div></div></div></div>
   <div class="row bacts" style="margin:16px 0 14px;gap:8px"><button class="btn pri" style="flex:1" data-act="playB" data-id="${id}">${I.play.replace('<svg','<svg width="18" height="18"')} <span class="bl">${devam?'Devam et · Bölüm '+(p.bolum+1):'Dinle'}</span></button><button class="btn flw ${S.takip&&S.takip[id]?'on':''}" data-act="follow" data-id="${id}" aria-label="${S.takip&&S.takip[id]?'Takibi bırak':'Takip et'}" title="${S.takip&&S.takip[id]?'Takip ediliyor':'Yeni bölümlerden haberdar ol'}">${S.takip&&S.takip[id]?I.bellOn:I.bell}</button><button class="btn" data-act="fav" data-id="${id}" aria-label="Favori">${S.fav.has(id)?I.heart:I.heartO}</button>${b.bolumler.some(c=>S.txt.has(c.id))?`<button class="btn" data-act="readB" data-id="${id}" aria-label="Oku">${I.book}</button>`:''}</div>
-  ${seg}${S.busy?`<div class="loading" ${S.upj&&!S.upj.fin?'data-act="upOpen" role="button" style="cursor:pointer"':''}><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?misBanner(b)+bol:tab==='hak'?hak:misBanner(b)+yon}`}
+  ${seg}${S.busy?`<div class="loading" ${S.upj&&!S.upj.fin?'data-act="upOpen" role="button" style="cursor:pointer"':''}><span class="spin"></span> ${esc(S.busy)}</div>`:''}${tab==='bol'?misBanner(b)+ordBanner(b)+bol:tab==='hak'?hak:misBanner(b)+ordBanner(b)+yon}`}
 const DN=['Pz','Pt','Sa','Ça','Pe','Cu','Ct'];
 const dayRows=n=>{const d=new Date(),o=[];for(let i=0;i<n;i++){o.push({d:new Date(d),s:dtot(gun(d)),a:S.days[gun(d)]||0,o:S.rd[gun(d)]||0});d.setDate(d.getDate()-1)}return o};
 function drawReaders(){const D=S.rdData;if(!D)return;const tab=S.rdTab||'hep';
@@ -1238,13 +1239,108 @@ function schedHtml(){const s=Object.assign({h:24},S.sched||{});const def=new Dat
   return `<div class="group"><div class="gh">Zamanlanmış yayın</div><div class="gb"><div class="row" style="justify-content:space-between"><div><b style="font-size:14.5px">Yeni bölümleri ileri tarihte yayınla</b><div class="small muted">Açıkken eklediğin bölümler okurlara seçtiğin zamanda görünür.</div></div><button class="tgl ${s.on?'on':''}" data-act="schT" aria-label="Zamanlanmış yayın"></button></div>
   <div ${s.on?'':'hidden'} id="schBox"><label class="f">İlk bölümün yayın zamanı</label><input class="inp" type="datetime-local" id="schStart" value="${esc(v)}" data-inp="sch">
   <label class="f">Birden fazla bölüm eklersen aralarındaki süre</label><div class="dsel" style="grid-template-columns:repeat(3,1fr)">${[[0,'Hepsi aynı anda'],[24,'Günde bir'],[12,'12 saatte bir'],[6,'6 saatte bir'],[48,'2 günde bir'],[168,'Haftada bir']].map(([h,n])=>`<button type="button" class="chip ${(+s.h||0)===h?'on':''}" data-act="schH" data-v="${h}">${n}</button>`).join('')}</div></div></div></div>`}
+/* ---------- binlerce bölüm: tamamını sayfa sayfa yükle ---------- */
+async function loadChapters(){let cols='id,kitap_id,sira,baslik,sure,dosya_url,yayin';
+  const q=(o,cnt)=>sb.from('sesli_bolumler').select(cols,cnt?{count:'exact'}:undefined).order('kitap_id').order('sira').order('id').range(o,o+999);
+  let r=await q(0,true);if(r.error){cols='id,kitap_id,sira,baslik,sure,dosya_url';r=await q(0,true)}if(r.error)throw r.error;
+  const all=[...(r.data||[])];
+  if(r.count!=null){const offs=[];for(let o=1000;o<r.count;o+=1000)offs.push(o);
+    for(let i=0;i<offs.length;i+=4){const rs=await Promise.all(offs.slice(i,i+4).map(o=>q(o)));for(const x of rs){if(x.error)throw x.error;all.push(...(x.data||[]))}}}
+  else if(all.length>=1000){for(let o=1000;;o+=1000){const x=await q(o);if(x.error)throw x.error;all.push(...(x.data||[]));if(!x.data||x.data.length<1000)break}}
+  const seen=new Set();return all.filter(c=>!seen.has(c.id)&&seen.add(c.id))}
+const chOrder=(x,y)=>x.sira-y.sira||String(x.id).localeCompare(String(y.id));
+// Sıralama anahtarı: başlıktaki bölüm numarası; numarasız bölüm, öncekinin hemen arkasında kalır
+function bkKeys(L){let last=0,k=0;return L.map(c=>{const n=chNo(c.baslik);if(n!=null){last=n;k=0;return n}k++;return last+k*1e-3})}
+function invRate(nums){let inv=0,cnt=0,prev=null;for(const n of nums){if(n==null)continue;if(prev!=null){cnt++;if(n<prev)inv++}prev=n}return cnt?inv/cnt:0}
+const noRpc=e=>e&&(e.code==='PGRST202'||/Could not find the function/i.test(e.message||''));
+
+/* ---------- EPUB metni: bölüm numarasına göre eşleştir ---------- */
+function epSheet(kid,E){const nums=E.chapters.map(e=>chNo(e.baslik)),has=nums.filter(n=>n!=null).length;
+  const numOk=has>=E.chapters.length*.8&&invRate(nums)<.02;
+  S.pend={kid,E,off:0,mode:numOk?'num':'seq',numOk,over:false,extra:true};
+  sheet(`<div id="epBody">${epPanel()}</div>`,'match','EPUB metinlerini ekle','Vazgeç')}
+function epPlan(){const U=S.pend,b=S.books.find(x=>x.id===U.kid);if(!b)return [];const L=b.bolumler,items=[];
+  if(U.mode==='seq'){U.E.chapters.slice(U.off).forEach((e,j)=>{if(j<L.length){const c=L[j];items.push({e,c,i:j,kind:S.txt.has(c.id)?(U.over?'over':'skip'):'fill'})}else items.push({e,kind:U.extra?'new':'drop'})});return items}
+  const byNum=new Map();L.forEach((c,i)=>{const n=chNo(c.baslik);if(n!=null&&!byNum.has(n))byNum.set(n,i)});
+  let prevKey=0,k=0,prev=null;
+  for(const e of U.E.chapters){const n=chNo(e.baslik);
+    if(n!=null&&prev&&prev.n===n){items.push({e,n,kind:'join',to:prev});continue}  // aynı numara: bir önceki parçanın devamı
+    let it;if(n!=null&&byNum.has(n)){const i=byNum.get(n),c=L[i];it={e,n,c,i,kind:S.txt.has(c.id)?(U.over?'over':'skip'):'fill'}}else it={e,n,kind:U.extra?'new':'drop'};
+    if(n!=null){prevKey=n;k=0}else k++;it.key=n!=null?n:prevKey+k*1e-3+5e-4;items.push(it);prev=it}
+  return items}
+const EPK={fill:['Metin eklenecek','ok'],over:['Metni değişecek','rp'],skip:['Zaten metni var','sk'],new:['Yeni metin bölümü','nw'],drop:['Eklenmeyecek','sk'],join:['Öncekine eklenecek','nw']};
+function epPanel(){const U=S.pend,b=S.books.find(x=>x.id===U.kid),pl=epPlan(),n=k=>pl.filter(x=>x.kind===k).length,L=b.bolumler;
+  const s={fill:n('fill'),over:n('over'),skip:n('skip'),nw:n('new'),join:n('join'),drop:n('drop')},go=s.fill+s.over+s.nw;
+  const pick=[];const add=x=>{if(x&&!pick.includes(x))pick.push(x)};pl.slice(0,4).forEach(add);add(pl.find(x=>x.kind==='new'));add(pl.find(x=>x.kind==='join'));add(pl.find(x=>x.kind==='skip'));add(pl[pl.length-1]);
+  const tg=it=>it.kind==='join'?`Bölüm ${it.n} · önceki parçaya eklenir`:it.c?`<b>${it.i+1}. sıra</b> · ${esc(chTitle(it.c,it.i))}${it.c.dosya_url?' · sesli':''}`:it.kind==='new'?(it.n!=null?`<b>Bölüm ${it.n}</b> · yeni, numarasına göre yerleşir`:'yeni bölüm'):'—';
+  return `<div class="aus"><div><b>${fmtI(U.E.chapters.length)}</b><span>EPUB bölümü</span></div><div class="ok"><b>${fmtI(s.fill+s.over)}</b><span>mevcut bölüme</span></div><div class="nw"><b>${fmtI(s.nw)}</b><span>yeni bölüm</span></div>${s.skip?`<div class="sk"><b>${fmtI(s.skip)}</b><span>atlanacak</span></div>`:''}</div>
+  <p class="small muted" style="margin:10px 2px 0">Kitapta şu an <b>${fmtI(L.length)}</b> bölüm var.${s.join?` EPUB'de ${s.join} bölüm birden fazla parçaya bölünmüş, parçalar birleştirilecek.`:''}</p>
+  <label class="f">Eşleştirme</label><div class="seg">${[['num','Bölüm numarasına göre'],['seq','Sırayla']].map(([v,t])=>`<button class="${U.mode===v?'on':''}" data-act="epM" data-v="${v}">${t}</button>`).join('')}</div>
+  <p class="small muted" style="margin:8px 2px 0">${U.mode==='num'?'EPUB\'deki “Bölüm 41” kitaptaki Bölüm 41\'e yazılır; kitapta olmayan numaralar doğru sıraya yeni bölüm olarak eklenir. Bölümler numaralarına göre sıralanır.':(U.numOk?'':'EPUB başlıklarında düzenli bölüm numarası bulunamadı. ')+'EPUB bölümleri kitaptaki bölümlere baştan sırayla yazılır.'}</p>
+  ${U.mode==='seq'?`<label class="f">EPUB'in başından atlanacak bölüm sayısı</label><input class="inp" type="number" min="0" value="${U.off}" data-inp="epoff" inputmode="numeric">`:''}
+  <label class="kchk"><input type="checkbox" data-act="epO" ${U.over?'checked':''}> Metni olan bölümlerin metnini EPUB'dakiyle değiştir</label>
+  <label class="kchk"><input type="checkbox" data-act="epX" ${U.extra?'checked':''}> Kitapta olmayan bölümleri metin bölümü olarak ekle</label>
+  <div class="aul">${pick.map(it=>{const[kk,c]=EPK[it.kind];return `<div class="aur ${c}"><div class="af"><span class="ai">${I.book}</span><span class="an">${esc(it.e.baslik)}</span></div><div class="at"><span class="ar">→</span><span class="ad">${tg(it)}</span><span class="ab">${kk}</span></div></div>`}).join('')}</div>
+  <p class="small muted" style="margin:6px 2px 0">Örnek ${pick.length} satır gösteriliyor.</p>
+  <button class="btn pri full" style="margin-top:14px" data-act="epGo" ${go?'':'disabled'}>${go?`${fmtI(go)} bölümü kaydet`:'Kaydedilecek bölüm yok'}</button>`}
+function epRedraw(){const el=$('#epBody');if(el)el.innerHTML=epPanel()}
+// metinleri boyuta göre paketle (istek başına ~600 KB)
+function packs(arr,len){const out=[];let cur=[],sz=0;for(const x of arr){const l=len(x);if(cur.length&&(cur.length>=25||sz+l>6e5)){out.push(cur);cur=[];sz=0}cur.push(x);sz+=l}if(cur.length)out.push(cur);return out}
+async function epGo(){const U=S.pend,b=S.books.find(x=>x.id===U.kid);if(!b)return;const kid=b.id,L=b.bolumler.slice(),pl=epPlan();closeSheet();
+  pl.forEach(it=>{if(it.kind==='join'&&['fill','over','new'].includes(it.to.kind))it.to.ek=(it.to.ek||'')+'\n\n'+it.e.metin});
+  const W=pl.filter(it=>it.kind==='fill'||it.kind==='over').map(it=>({id:String(it.c.id),metin:it.e.metin+(it.ek||'')})),N=pl.filter(it=>it.kind==='new');
+  let warn='';
+  try{let rpc=true,done=0;
+    for(const part of packs(W,x=>x.metin.length)){S.busy=`Metinler yazılıyor ${done}/${W.length}`;render();
+      if(rpc){const r=await sb.rpc('sn_metin_yaz',{k:String(kid),rows:part});if(r.error){if(noRpc(r.error))rpc=false;else throw r.error}}
+      if(!rpc)for(let j=0;j<part.length;j+=5){const rs=await Promise.all(part.slice(j,j+5).map(x=>sb.from('sesli_bolumler').update({metin:x.metin}).eq('id',x.id)));const er=rs.find(r=>r.error);if(er)throw er.error}
+      done+=part.length}
+    if(N.length){const base=L.length?Math.max(...L.map(c=>c.sira))+1:0;
+      const rows=N.map((it,k)=>({kitap_id:kid,sira:base+(U.mode==='num'?100000:0)+k,baslik:it.e.baslik,metin:it.e.metin+(it.ek||''),dosya_yolu:'',dosya_url:'',sure:null}));let done2=0;
+      for(const part of packs(rows,x=>x.metin.length)){S.busy=`Yeni bölümler ekleniyor ${done2}/${rows.length}`;render();
+        const{data,error}=await sb.from('sesli_bolumler').insert(part).select('id');if(error)throw error;(data||[]).forEach((d,j)=>{if(part[j])part[j]._id=d.id});done2+=part.length}
+      if(U.mode==='num'){const ks=bkKeys(L);
+        const ord=[...L.map((c,i)=>({id:c.id,key:ks[i],t:0,i})),...N.map((it,k)=>({id:rows[k]._id,key:it.key,t:1,i:k}))].filter(x=>x.id!=null).sort((a,b)=>a.key-b.key||a.t-b.t||a.i-b.i);
+        S.busy='Bölüm sırası kaydediliyor…';render();
+        const r=await sb.rpc('sn_sira_ayarla',{k:String(kid),ids:ord.map(x=>String(x.id))});
+        if(r.error){if(!noRpc(r.error))throw r.error;warn=' · sıralama için kurulum SQL\'ini çalıştır';
+          for(let j=0;j<rows.length;j+=10){await Promise.all(rows.slice(j,j+10).map((x,q)=>x._id!=null?sb.from('sesli_bolumler').update({sira:base+j+q}).eq('id',x._id):null))}}}}
+    toast(`${fmtI(W.length)} bölüme metin yazıldı${N.length?`, ${fmtI(N.length)} yeni bölüm eklendi`:''}${warn}`)}catch(e){fail(e)}
+  S.busy='';await loadBooks();render()}
+
+/* ---------- bölüm sırası karışmışsa: numaraya göre düzelt, çiftleri birleştir ---------- */
+const ORDM=new WeakMap();
+function ordIssue(b){if(!isAdmin()||!b||b.bolumler.length<2)return null;const L=b.bolumler,mk=S.txt.size+':'+L.length;const cch=ORDM.get(L);if(cch&&cch.mk===mk)return cch.v;
+  const byN=new Map();L.forEach((c,i)=>{const n=chNo(c.baslik);if(n==null)return;if(!byN.has(n))byN.set(n,[]);byN.get(n).push(i)});
+  const pairs=[],drop=new Set();byN.forEach(ix=>{if(ix.length<2)return;const a=ix.find(i=>L[i].dosya_url),t=ix.find(i=>!L[i].dosya_url&&S.txt.has(L[i].id));if(a!=null&&t!=null&&!S.txt.has(L[a].id)){pairs.push({src:L[t],dst:L[a],n:chNo(L[a].baslik)});drop.add(t)}});
+  const keep=L.map((c,i)=>i).filter(i=>!drop.has(i)),ks=bkKeys(L),srt=keep.slice().sort((x,y)=>ks[x]-ks[y]||x-y);
+  let first=-1;srt.forEach((i,p)=>{if(first<0&&i!==keep[p])first=p});
+  const rank=new Map();srt.forEach((i,p)=>rank.set(i,p));const seq=keep.map(i=>rank.get(i)),tl=[],ti=[],prv=new Array(seq.length).fill(-1);
+  seq.forEach((v,j)=>{let lo=0,hi=tl.length;while(lo<hi){const m=(lo+hi)>>1;if(tl[m]<v)lo=m+1;else hi=m}tl[lo]=v;ti[lo]=j;prv[j]=lo?ti[lo-1]:-1});
+  const inL=new Set();for(let j=ti[tl.length-1];j!=null&&j>=0;j=prv[j])inL.add(keep[j]);const moved=keep.filter(i=>!inL.has(i)),mv=moved.length;
+  const v=mv||pairs.length?{mv,moved,first,pairs,srt,keep,rank}:null;ORDM.set(L,{mk,v});return v}
+function ordBanner(b){const o=ordIssue(b);if(!o)return'';const L=b.bolumler,p=o.first;
+  const ex=p>=0?`${p+1}. sırada ${esc(chTitle(L[o.keep[p]],o.keep[p]))} var, orada ${esc(chTitle(L[o.srt[p]],o.srt[p]))} olmalı.`:`${o.pairs.length} bölüm iki kez eklenmiş.`;
+  return `<div class="misb">${I.flag}<div><b>Bölüm sırası karışmış</b><span>${ex}</span></div><button class="btn sm pri" data-act="ordOpen" data-id="${b.id}">Düzelt</button></div>`}
+function ordSheet(kid){const b=S.books.find(x=>x.id===kid),o=ordIssue(b);if(!o){toast('Sıralama düzgün görünüyor');return}const L=b.bolumler;
+  const moves=o.moved.slice(0,6).map(i=>({i,p:o.rank.get(i)}));
+  sheet(`<p class="small muted">Bölümler başlıklarındaki numaraya göre sıralanır. Numarası olmayan bölüm, önündeki bölümün hemen arkasında kalır. Ses ve metinlere dokunulmaz.</p>
+  <div class="aus"><div class="ok"><b>${fmtI(o.mv)}</b><span>bölüm yanlış yerde</span></div>${o.pairs.length?`<div class="nw"><b>${fmtI(o.pairs.length)}</b><span>çift bölüm birleşecek</span></div>`:''}</div>
+  ${moves.length?`<p class="small muted" style="margin:10px 2px 0">${o.mv>moves.length?`İlk ${moves.length} tanesi:`:'Taşınacaklar:'}</p><div class="aul">${moves.map(m=>`<div class="aur ok"><div class="af"><span class="ai">${I.book}</span><span class="an">${esc(chTitle(L[m.i],m.i))}</span></div><div class="at"><span class="ar">→</span><span class="ad"><b>${m.p+1}. sıra</b> (şu an ${o.keep.indexOf(m.i)+1}. sırada)</span><span class="ab">Taşınacak</span></div></div>`).join('')}</div>`:''}
+  ${o.pairs.length?`<p class="small muted" style="margin:12px 2px 0">Aynı numaralı bir sesli bölüm ve bir metin bölümü var (ör. Bölüm ${o.pairs[0].n}). Metin sesli bölüme taşınır, yorumlar da gelir; fazla kopya silinir.</p>`:''}
+  <button class="btn pri full" style="margin-top:16px" data-act="ordGo" data-id="${kid}">Sırayı düzelt</button>`,'ord','Bölüm sırasını düzelt','Vazgeç')}
+async function ordGo(kid,btn){const b=S.books.find(x=>x.id===kid),o=ordIssue(b);if(!o)return;btn.disabled=true;const L=b.bolumler;
+  try{for(let i=0;i<o.pairs.length;i+=200){btn.textContent=`Birleştiriliyor ${i}/${o.pairs.length}`;const r=await sb.rpc('sn_bolum_birlestir',{k:String(kid),pairs:o.pairs.slice(i,i+200).map(x=>({src:String(x.src.id),dst:String(x.dst.id)}))});if(r.error)throw r.error}
+    btn.textContent='Sıra kaydediliyor…';const r=await sb.rpc('sn_sira_ayarla',{k:String(kid),ids:o.srt.map(i=>String(L[i].id))});if(r.error)throw r.error;
+    closeSheet();toast('Bölüm sırası düzeltildi')}catch(e){if(noRpc(e))toast('Önce kurulum SQL\'ini Supabase\'de çalıştır');else fail(e);btn.disabled=false;btn.textContent='Tekrar dene'}
+  await loadBooks();render()}
 async function addChapters(kid,list){
   const b=S.books.find(x=>x.id===kid);if(!b)return;let n=b.bolumler.length?Math.max(...b.bolumler.map(c=>c.sira))+1:0;const rows=[];
   try{
     for(let i=0;i<list.length;i++){const it=list[i];let dosya_url=null,dosya_yolu=null,sure=null;
       if(it.file){S.busy=`Ses yükleniyor ${i+1}/${list.length}`;render();const f=it.file;dosya_yolu=`${kid}/${String(n+1).padStart(4,'0')}-${Date.now().toString(36)}-${safeName(f.name)}`;dosya_url=await upload(dosya_yolu,f,f.type||'audio/mpeg');sure=await fileDur(f)}
-      const row={kitap_id:kid,sira:n++,baslik:it.baslik,metin:it.metin||null,dosya_yolu:dosya_yolu||'',dosya_url:dosya_url||'',sure};const sd=schedAt(i);if(sd)row.yayin=sd;rows.push(row)}
-    for(let i=0;i<rows.length;i+=20){S.busy=`Kaydediliyor ${Math.min(i+20,rows.length)}/${rows.length}`;render();const{error}=await sb.from('sesli_bolumler').insert(rows.slice(i,i+20));if(error)throw error}
+      const row={kitap_id:kid,sira:n++,baslik:it.baslik,metin:it.metin||null,dosya_yolu:dosya_yolu||'',dosya_url:dosya_url||'',sure};const sd=it.file?schedAt(i):null;if(sd)row.yayin=sd;rows.push(row)}
+    {let d=0;for(const part of packs(rows,x=>(x.metin||'').length+200)){S.busy=`Kaydediliyor ${d}/${rows.length}`;render();const{error}=await sb.from('sesli_bolumler').insert(part);if(error)throw error;d+=part.length}}
     toast(rows.length+' bölüm eklendi'+(rows[0]&&rows[0].yayin?' · ilki '+fmtDT(rows[0].yayin)+' tarihinde yayınlanacak':''))}catch(e){fail(e)}
   S.busy='';await loadBooks();render()}
 /* ---------- sesli bölüm yükleme: eşleştir, önizle, yükle ---------- */
@@ -1607,6 +1703,8 @@ const A={
   koiT:()=>{const p=koiSet({acik:!koiPref().acik,sec:true});saveSet();render();toast(p.acik?'Koi balıkları açıldı':'Koi balıkları kapatıldı')},
   koiN:el=>{koiSet({sayi:+el.dataset.v,sec:true});saveSet();render()},
   koiH:el=>{koiSet({hiz:+el.dataset.v,sec:true});saveSet();render()},
+  epM:el=>{S.pend.mode=el.dataset.v;epRedraw()},epO:el=>{S.pend.over=el.checked;epRedraw()},epX:el=>{S.pend.extra=el.checked;epRedraw()},epGo:()=>epGo(),
+  ordOpen:el=>ordSheet(el.dataset.id),ordGo:el=>ordGo(el.dataset.id,el),
   pal:el=>{applyPal(el.dataset.v);saveSet();render();const n=(PALS.find(p=>p[0]===curPal())||[])[1];if(n)toast(n+' paleti uygulandı')},
   defRate:el=>{P.rate=Math.min(1.5,+el.dataset.v);au.playbackRate=P.rate;localStorage.setItem('sn.rate',P.rate);saveSet();render()},
   stat:el=>{const k=el.dataset.k;
@@ -1686,6 +1784,7 @@ document.addEventListener('input',e=>{const k=e.target.dataset.inp;
   if(k==='chq'){S.chq={b:e.target.dataset.id,v:e.target.value};const b=S.books.find(x=>x.id===e.target.dataset.id);if(b){$('#chRows').innerHTML=chView(b);const g=chGroup(b);document.querySelectorAll('#chGr button').forEach(x=>x.classList.toggle('on',!e.target.value.trim()&&+x.dataset.k===g))}}
   if(k==='sch'){S.sched=S.sched||{on:true,h:24};S.sched.start=e.target.value;try{localStorage.setItem('sn.sched',JSON.stringify(S.sched))}catch(x){}}
   if(k==='moff')$('#mPrev').innerHTML=matchPrev(e.target.value);
+  if(k==='epoff'&&S.pend){S.pend.off=Math.max(0,+e.target.value||0);const el=$('#epBody');if(el){const v=e.target.value;epRedraw();const inp=el.querySelector('[data-inp=epoff]');if(inp){inp.value=v;inp.focus();try{inp.setSelectionRange(v.length,v.length)}catch(x){}}}}
   if(k==='q'){S.q=e.target.value;$('#items').innerHTML=items()}
   if(k==='seek'){const v=e.target.value/1000;refreshPlayer(true);if(P.mode==='a'){if(au.duration)au.currentTime=v*au.duration}else{P.ci=Math.min(P.chunks.length-1,Math.floor(v*P.chunks.length));if(P.playing)speak();else hl()}}});
 document.addEventListener('pointerover',e=>{const h=e.target.closest&&e.target.closest('[data-tip]'),tp=$('#ptip');if(!tp)return;document.querySelectorAll('.ch2 g.on').forEach(g=>g.classList.remove('on'));if(!h){tp.hidden=true;return}
@@ -1704,7 +1803,7 @@ $('#epubFile').addEventListener('change',async e=>{const f=e.target.files[0];e.t
   try{const E=await epubParse(f);S.busy='';render();
     if(!E.chapters.length){toast('EPUB içinde bölüm bulunamadı');return}
     if(!b.bolumler.length){await addChapters(b.id,E.chapters);return}
-    S.pend={kid:b.id,E,off:0};matchSheet()}catch(x){S.busy='';render();fail(x)}});
+    epSheet(b.id,E)}catch(x){S.busy='';render();fail(x)}});
 $('#tabs').innerHTML='<div class="sidebrand"><img src="/logo.png" alt=""><span>Sesli<b>Novel</b></span></div>'+[['ana','Dinle',I.head],['kitaplik','Kitaplığım',I.lib],['profil','Profil',I.user]].map(([k,t,i])=>`<button data-t="${k}" onclick="go('#/${k}')">${i}<span>${t}</span></button>`).join('');
 (async function start(){
   try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.keys().then(k=>k.forEach(x=>caches.delete(x)))}catch(e){}
