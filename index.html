@@ -591,6 +591,29 @@ header.sub .hbell{display:none}
 .ch .pk{flex:none;display:inline-flex;align-items:center;gap:3px;margin-right:2px;color:var(--mu2);font-variant-numeric:tabular-nums}.ch .pk svg{width:13px;height:13px}
 .rmeta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:-6px 0 22px;font:500 13px/1.4 var(--sans);color:var(--mu)}.rmeta:empty{display:none}.rmeta span{display:inline-flex;align-items:center;gap:5px}.rmeta svg{width:15px;height:15px;opacity:.85}
 .iab{position:relative;padding:14px 16px;margin:4px 0 14px;border-radius:16px;background:var(--ac-soft);border:1px solid rgba(var(--acr),.35);display:flex;flex-direction:column;gap:3px;font-size:14px}.iab span{font-size:13px;color:var(--mu);line-height:1.45}.iabx{position:absolute;top:6px;right:8px;width:32px;height:32px;font-size:22px;color:var(--mu);background:none;border:0}
+
+/* ===== Bakım ekranı ===== */
+#bakim{position:fixed;inset:0;z-index:50;overflow:auto;display:flex;align-items:center;justify-content:center;padding:calc(32px + var(--st)) 24px calc(32px + var(--sb));text-align:center;color:var(--ink);
+  background:radial-gradient(110% 70% at 50% -8%,var(--bg2),var(--bg) 64%)}
+#bakim .bw{width:100%;max-width:430px}
+#bakim .vinyl{width:min(210px,56vw);margin:0 auto 34px;cursor:default;-webkit-tap-highlight-color:transparent}
+#bakim .vinyl .arm{transform:rotate(-24deg)}
+#bakim .ey{display:inline-flex;align-items:center;gap:8px;font:700 11.5px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--act)}
+#bakim .ey:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 22%,transparent)}
+#bakim h1{font:italic 800 clamp(36px,10vw,50px)/1 var(--serif);letter-spacing:-.015em;margin:14px 0 14px}
+#bakim .ld{margin:0;font:500 17.5px/1.5 var(--sans);color:var(--ink2)}
+#bakim .ld b{color:var(--ink);font-weight:700}
+#bakim .kl{display:inline-flex;align-items:baseline;gap:7px;margin-top:22px;padding:11px 20px;border-radius:999px;background:var(--card);border:1px solid var(--line);font:600 14px var(--sans);color:var(--mu)}
+#bakim .kl b{font:800 23px/1 var(--serif);color:var(--ink);font-variant-numeric:tabular-nums}
+#bakim .ms{margin:22px auto 0;max-width:360px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--card) 70%,transparent);border-left:3px solid var(--ac);text-align:left;font:500 15px/1.5 var(--sans);color:var(--ink2);white-space:pre-line}
+#bakim .bnot{margin:24px auto 0;max-width:330px;font:500 13.5px/1.55 var(--sans);color:var(--mu)}
+#bakim .ft{margin-top:34px;display:flex;justify-content:center;opacity:.75}
+#bakim .pv{margin-top:26px}
+body.bkm{overflow:hidden}
+body.bkm #reader,body.bkm .mini,body.bkm .koiLayer{display:none!important}
+.bkmbar{display:flex;align-items:center;gap:10px;margin:2px 0 14px;padding:10px 12px 10px 14px;border-radius:14px;background:color-mix(in srgb,var(--ac) 16%,var(--card));border:1px solid color-mix(in srgb,var(--ac) 40%,transparent);font:600 13.5px/1.35 var(--sans);color:var(--ink)}
+.bkmbar span{flex:1}
+.bkmbar i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ac)}
 </style>
 </head>
 <body>
@@ -886,7 +909,7 @@ async function loadBooks(){
   S.lastCh={};if(!r.error)arr(r.data).forEach(x=>{const k=String(x.kitap_id),pt=pubT(x);if(pt>Date.now())return;if(!S.lastCh[k]||pt>+new Date(S.lastCh[k]))S.lastCh[k]=new Date(pt).toISOString()});
   S.loaded=true;cacheSave();return true}
 const CK='sn.cache1';
-function cacheSave(){try{const j=JSON.stringify({t:Date.now(),raw:S.raw,txt:[...S.txt],okSay:S.okSay,izSay:S.izSay,lastCh:S.lastCh,duyuru:S.duyuru});if(j.length<4e6)localStorage.setItem(CK,j)}catch(e){try{localStorage.removeItem(CK)}catch(x){}}}
+function cacheSave(){if(bkmGated()||!(S.raw||[]).length)return;try{const j=JSON.stringify({t:Date.now(),raw:S.raw,txt:[...S.txt],okSay:S.okSay,izSay:S.izSay,lastCh:S.lastCh,duyuru:S.duyuru});if(j.length<4e6)localStorage.setItem(CK,j)}catch(e){try{localStorage.removeItem(CK)}catch(x){}}}
 function cacheLoad(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||!Array.isArray(c.raw)||Date.now()-c.t>14*864e5)return false;
   S.raw=c.raw;S.txt=new Set(c.txt||[]);S.okSay=c.okSay||{};S.izSay=c.izSay||{};S.lastCh=c.lastCh||{};S.duyuru=c.duyuru||null;applyVis();S.loaded=true;return true}catch(e){return false}}
 // yazı yazılırken ekranı yeniden çizme; bitince çiz
@@ -945,8 +968,9 @@ async function ensureProfile(u){const m=u.user_metadata||{};let{data}=await sb.f
   S.profile=data||{id:u.id,ad:u.email};
   if(data&&!data.kullanici_adi){const base=(((u.email||'').split('@')[0]||'okur').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9_.]/g,'')||'okur').slice(0,14).padEnd(3,'0');
     for(let k=0;k<5;k++){const c=k?base+Math.floor(1000+Math.random()*9000):base;const r=await sb.from('profiller').update({kullanici_adi:c}).eq('id',u.id);if(!r.error){S.profile.kullanici_adi=c;break}}}}
-async function onUser(u){S.me=u||null;S.profile=null;applyVis();if(u)try{await ensureProfile(u)}catch(e){}
-  if(u){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}if(m){const r=await sb.rpc('sn_misafir_birlestir',{m});if(!r.error){GRD.clear();try{localStorage.removeItem('sn.mrd')}catch(e){}}}}await loadMine();await loadSet();render();loadNotifs()}
+async function onUser(u){S.me=u||null;S.authKnown=true;S.profile=null;applyVis();if(u)try{await ensureProfile(u)}catch(e){}
+  if(u){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}if(m){const r=await sb.rpc('sn_misafir_birlestir',{m});if(!r.error){GRD.clear();try{localStorage.removeItem('sn.mrd')}catch(e){}}}}if(isAdmin()&&S.bkm&&S.bkm.bakim&&!(S.raw||[]).length)try{await loadBooks()}catch(e){}
+  await loadMine();await loadSet();render();loadNotifs()}
 function saveProg(id,bolum,saniye,bitti){S.prog[id]={bolum,saniye:Math.floor(saniye),bitti:!!bitti,t:Date.now()};
   try{localStorage.setItem('sn.prog',JSON.stringify(S.prog))}catch(e){}
   if(S.me)sb.from('dinleme').upsert({user_id:S.me.id,kitap_id:id,bolum,saniye:Math.floor(saniye),bitti:!!bitti,updated_at:new Date().toISOString()}).then(()=>{})}
@@ -963,9 +987,9 @@ function render(){
   $('#hdr').classList.toggle('sub',sub);$('#hBack').classList.toggle('hide',!sub);
   if(r.n==='ana'||!{kitaplik:1,profil:1}[r.n]&&!sub)$('#ttl').innerHTML=BRAND+'<span class="dtitle">Dinle</span>';else $('#ttl').textContent={kitaplik:'Kitaplığım',profil:'Profil',kvkk:'KVKK ve gizlilik',panel:'Yönetim paneli'}[r.n]||'';
   $('#hAct').innerHTML=r.n==='ana'&&isAdmin()?I.plus:'';drawBell();
-  try{v.innerHTML=(sub?'':dyHtml())+(r.n==='panel'?vPanel():r.n==='kvkk'?vKvkk():sub?vBook(r.a):r.n==='kitaplik'?vLib():r.n==='profil'?vProf():vHome())}catch(e){console.error(e);v.innerHTML=`<div class="empty"><h3>Bir hata oluştu</h3><p>${esc(e.message)}</p></div>`}
+  try{v.innerHTML=bkmBar()+(sub?'':dyHtml())+(r.n==='panel'?vPanel():r.n==='kvkk'?vKvkk():sub?vBook(r.a):r.n==='kitaplik'?vLib():r.n==='profil'?vProf():vHome())}catch(e){console.error(e);v.innerHTML=`<div class="empty"><h3>Bir hata oluştu</h3><p>${esc(e.message)}</p></div>`}
   if(sub){const b=S.books.find(x=>x.id===r.a);if(b)$('#ttl').textContent=b.baslik}
-  updateMini()}
+  updateMini();bkmApply()}
 const lbar=b=>{const p=S.prog[b.id];return p&&!p.bitti&&b.bolumler.length?`<div class="bar"><i style="width:${Math.round(p.bolum/b.bolumler.length*100)}%"></i></div>`:''};
 const lcard=b=>`<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}${isNew(b)?'<span class="nwb">Yeni</span>':''}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}<div class="m"><span>${b.bolumler.length} bölüm</span>${izTop(b.id)||S.okSay[b.id]?`<span title="${izTop(b.id)} izlenme · ${S.okSay[b.id]||0} okur">${I.eye}${fmtN(izTop(b.id)||S.okSay[b.id])}</span>`:''}</div></button>`;
 const lrow=b=>`<button class="li" data-act="open" data-id="${b.id}">${cover(b,48)}<div class="bd"><div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}${lbar(b)}</div>${I.chev}</button>`;
@@ -1089,7 +1113,7 @@ function dyHtml(){const d=S.duyuru;if(!d||!d.aktif||!d.metin)return '';let k='';
   const u=safeUrl(d.link);return `<div class="dyr" role="status">${I.mega}<div class="tx">${esc(d.metin)}${u?`<a href="${esc(u)}" target="_blank" rel="noopener">Ayrıntılar</a>`:''}</div><button class="x" data-act="dyX" aria-label="Duyuruyu kapat">×</button></div>`}
 function vPanel(){if(!isAdmin())return '<div class="empty"><h3>Bu sayfa yalnızca yöneticiye açık</h3></div>';const tab=S.ptab||'oz';
   setTimeout(()=>loadPanel(tab),0);
-  return `<div class="seg ptabs">${[['oz','Özet'],['sk','Şikâyetler'+(S.pSk?` · ${S.pSk}`:'')],['dy','Duyuru']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-act="ptab" data-k="${k}">${n}</button>`).join('')}</div><div id="pBody">${LOAD}</div>`}
+  return `<div class="seg ptabs">${[['oz','Özet'],['sk','Şikâyetler'+(S.pSk?` · ${S.pSk}`:'')],['dy','Duyuru'],['bk','Bakım'+(S.bkm&&S.bkm.bakim?' · açık':'')]].map(([k,n])=>`<button class="${tab===k?'on':''}" data-act="ptab" data-k="${k}">${n}</button>`).join('')}</div><div id="pBody">${LOAD}</div>`}
 function bars(data,val,lab,tip){const W=640,H=180,pl=34,pb=24,pt=10,n=data.length;if(!n)return '<p class="small muted">Henüz veri yok.</p>';
   const mx=Math.max(1,...data.map(val)),nice=v=>{const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return(m<=1?1:m<=2?2:m<=5?5:10)*p},top=nice(mx),bw=(W-pl)/n,gw=Math.max(2,bw-2);
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Çubuk grafik">`;
@@ -1137,6 +1161,13 @@ async function loadPanel(tab){const el=$('#pBody');if(!el)return;
        <div class="row" style="gap:8px"><button class="btn sm red" data-act="skDel" data-id="${c.id}">${I.trash} Yorumu sil</button><button class="btn sm" data-act="skOk" data-id="${c.id}">Yok say</button></div></div>`}).join('')}</div></div>`
       :`<div class="empty">${I.flag}<h3>Şikâyet yok</h3><p>Okurlar bir yorumu şikâyet edince burada görürsün.</p></div>`;
     skLabel();return}
+  if(tab==='bk'){const d=S.bkm||{},bugun=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
+    el.innerHTML=`<div class="group"><div class="gh">Bakım modu</div><div class="gb"><p class="small muted" style="margin-top:0">Açıkken siteye giren herkes bakım ekranını görür. Kitaplar ve bölümler sunucuda da kilitlenir; siteyi yalnızca sen görürsün. Çıkış yaptıysan bakım ekranındaki plağa 5 kez dokunarak ya da <b>kitapsay.vercel.app/#/yonetici</b> adresinden giriş yapabilirsin.</p>
+     <div class="row" style="justify-content:space-between;margin-top:6px"><b style="font-size:14.5px">Bakım modu</b><button class="tgl ${d.bakim?'on':''}" id="bkA" data-act="dyA" aria-label="Bakım modu"></button></div>
+     <label class="f">Bitiş tarihi</label><input class="inp" type="date" id="bkT" value="${esc(d.bakim_bitis||'')}" min="${bugun}">
+     <p class="small muted" style="margin:6px 2px 0">Ekranda "Bakım … kadar devam edecek" ve kalan gün yazar. Boş bırakırsan tarih yazmaz.</p>
+     <label class="f">Ek not (isteğe bağlı)</label><textarea class="inp" id="bkM" maxlength="400" style="min-height:80px" placeholder="Örn. Okuma ekranını yeniliyoruz">${esc(d.bakim_mesaj||'')}</textarea>
+     <div class="row" style="gap:10px;margin-top:18px"><button class="btn full" data-act="bkPrev">Ziyaretçi gözüyle bak</button><button class="btn pri full" data-act="bkSave">Kaydet</button></div></div></div>`}
   if(tab==='dy'){const d=S.duyuru||{};
     el.innerHTML=`<div class="group"><div class="gh">Site duyurusu</div><div class="gb"><p class="small muted" style="margin-top:0">Ana sayfanın en üstünde herkese görünür. Okur kapatırsa, sen duyuruyu değiştirene kadar ona tekrar gösterilmez.</p>
      <label class="f">Duyuru metni</label><textarea class="inp" id="dyM" maxlength="240" style="min-height:90px" placeholder="Örn. Shadow Slave'in yeni bölümleri her cuma 20:00'de">${esc(d.metin||'')}</textarea>
@@ -1675,6 +1706,17 @@ const A={
   pBook:el=>{S.pBook=el.dataset.k;document.querySelectorAll('[data-act=pBook]').forEach(x=>x.classList.toggle('on',x===el));const k=$('#pKon');if(k)k.innerHTML=konHtml()},
   dyX:()=>{try{localStorage.setItem('sn.dy',String(S.duyuru&&S.duyuru.guncel))}catch(e){}const d=document.querySelector('.dyr');if(d)d.remove()},
   dyA:el=>el.classList.toggle('on'),
+  bkmPanel:()=>{S.ptab='bk';go('#/panel')},
+  bkPrev:()=>{S.bkmPrev={bakim:true,bakim_bitis:$('#bkT').value||null,bakim_mesaj:$('#bkM').value.trim()||null};bkmApply()},
+  bkPrevX:()=>{S.bkmPrev=null;bkmApply()},
+  bkTap:()=>{const n=Date.now();S.bkT=(S.bkT||[]).filter(t=>n-t<4000);S.bkT.push(n);if(S.bkT.length>=5&&!S.bkmPrev){S.bkT=[];if(S.me&&!isAdmin())toast('Bu hesap yönetici değil');else openLogin()}},
+  bkSave:async el=>{const a=$('#bkA').classList.contains('on'),t=$('#bkT').value||null,m=$('#bkM').value.trim()||null;
+    if(a&&!t&&!confirm('Bitiş tarihi boş, ekranda tarih yazmayacak. Yine de kaydedilsin mi?'))return;
+    el.disabled=true;const row={bakim:a,bakim_bitis:t,bakim_mesaj:m,guncel:new Date().toISOString()};
+    const{data,error}=await sb.from('sn_site').update(row).eq('id',1).select('bakim');el.disabled=false;
+    if(error||(Array.isArray(data)&&!data.length)){if(error)fail(error);toast('Kaydedilemedi. Kurulum SQL\'ini çalıştırdın mı?');return}
+    S.bkm={...S.bkm,...row};try{localStorage.setItem(BKK,JSON.stringify(S.bkm))}catch(e){}
+    toast(a?'Bakım modu açık. Siteyi yalnızca sen görüyorsun':'Bakım modu kapalı. Site herkese açık');render()},
   dySave:async el=>{const m=$('#dyM').value.trim(),l=$('#dyL').value.trim(),a=$('#dyA').classList.contains('on');if(l&&!/^https:\/\//.test(l)){toast('Bağlantı https:// ile başlamalı');return}if(a&&!m){toast('Duyuru metni boş');return}
     el.disabled=true;const row={id:1,metin:m||null,link:l||null,aktif:a,guncel:new Date().toISOString()};const{error}=await sb.from('sn_duyuru').upsert(row);el.disabled=false;
     if(error){fail(error);toast('Duyuru kaydedilemedi. Kurulum SQL\'ini çalıştırdın mı?');return}S.duyuru=row;toast(a?'Duyuru yayında':'Duyuru kaydedildi, gizli')},
@@ -1865,9 +1907,39 @@ $('#epubFile').addEventListener('change',async e=>{const f=e.target.files[0];e.t
     if(!b.bolumler.length){await addChapters(b.id,E.chapters);return}
     epSheet(b.id,E)}catch(x){S.busy='';render();fail(x)}});
 $('#tabs').innerHTML='<div class="sidebrand"><img src="/logo.png" alt=""><span>Sesli<b>Novel</b></span></div>'+[['ana','Dinle',I.head],['kitaplik','Kitaplığım',I.lib],['profil','Profil',I.user]].map(([k,t,i])=>`<button data-t="${k}" onclick="go('#/${k}')">${i}<span>${t}</span></button>`).join('');
+/* ---------- bakım modu ---------- */
+var BKK='sn.bkm';
+S.bkm=(()=>{try{return JSON.parse(localStorage.getItem(BKK)||'null')||{bakim:false}}catch(e){return{bakim:false}}})();
+function bkmHint(){try{const k=Object.keys(localStorage).find(x=>/^sb-.+-auth-token$/.test(x));const j=k&&JSON.parse(localStorage.getItem(k));const u=j&&(j.user||(j.currentSession&&j.currentSession.user));return !!(u&&u.email&&u.email.toLowerCase()===AYAR.ADMIN)}catch(e){return false}}
+function bkmAdm(){return S.authKnown?isAdmin():(isAdmin()||bkmHint())}
+function bkmGated(){return !!S.bkmPrev||!!(S.bkm&&S.bkm.bakim&&!bkmAdm())}
+function bkmTarih(d){const t=new Date(d+'T00:00:00');if(isNaN(t))return '';const ay=t.toLocaleDateString('tr-TR',{month:'long'}),v=(ay.match(/[aeıioöuü]/gi)||['a']).pop().toLowerCase();return t.getDate()+' '+ay+("eiöü".includes(v)?"'e":"'a")}
+function bkmKalan(d){const t=new Date(d+'T00:00:00').getTime();return isNaN(t)?null:Math.ceil((t-Date.now())/864e5)}
+function bkmHtml(){const d=S.bkmPrev||S.bkm||{},k=d.bakim_bitis?bkmKalan(d.bakim_bitis):null,tr=d.bakim_bitis&&k!==null&&k>=0?bkmTarih(d.bakim_bitis):'';
+  const kl=k===null?'':k>0?`<div class="kl"><b>${k}</b> gün kaldı</div>`:k===0?'<div class="kl"><b>Bugün</b> açılıyoruz</div>':'<div class="kl">Çok yakında açılıyoruz</div>';
+  return `<div class="bw"><div class="vinyl" data-act="bkTap" aria-hidden="true"><div class="disc"><div class="lbl"><img src="/logo.png" alt=""></div></div>${ARM}</div>
+   <div class="ey">Bakım çalışması</div><h1>Site bakımda</h1>
+   <p class="ld">${tr?`Bakım <b>${esc(tr)} kadar</b> devam edecek.`:'Kısa süre sonra yeniden açılacağız.'}</p>${kl}
+   ${d.bakim_mesaj?`<div class="ms">${esc(d.bakim_mesaj)}</div>`:''}
+   <p class="bnot">Kitaplığın, favorilerin ve kaldığın yer kayıtlı. Site açılınca kaldığın yerden devam edersin.</p>
+   ${S.bkmPrev?'<div class="pv"><button class="btn pri" data-act="bkPrevX">Önizlemeyi kapat</button></div>':''}
+   <div class="ft">${BRAND}</div></div>`}
+var bkmLast='';
+function bkmApply(){let el=$('#bakim');
+  if(!bkmGated()){if(el){el.remove();bkmLast=''}document.body.classList.remove('bkm');return}
+  if(!el){el=document.createElement('div');el.id='bakim';el.setAttribute('role','main');document.body.appendChild(el)}
+  const h=bkmHtml();if(h!==bkmLast){el.innerHTML=h;bkmLast=h}document.body.classList.add('bkm');
+  try{if(!au.paused)au.pause()}catch(e){}
+  if(location.hash==='#/yonetici'&&!S.me&&!S.bkmAsk&&!S.bkmPrev){S.bkmAsk=true;openLogin()}}
+async function bkmLoad(){const was=bkmGated();const{data,error}=await sb.from('sn_site').select('bakim,bakim_bitis,bakim_mesaj,guncel').eq('id',1).maybeSingle();
+  if(error||!data)return;S.bkm=data;try{localStorage.setItem(BKK,JSON.stringify(data))}catch(e){}bkmApply();
+  if(!!bkmBar()!==!!$('#view .bkmbar'))softRender();
+  if(was&&!bkmGated()&&!(S.raw||[]).length){try{await loadBooks()}catch(e){}softRender()}}
+function bkmBar(){return isAdmin()&&S.bkm&&S.bkm.bakim&&!S.bkmPrev?`<div class="bkmbar"><i></i><span>Bakım modu açık. Ziyaretçiler bakım ekranını görüyor, siteyi yalnızca sen görüyorsun.</span><button class="btn sm" data-act="bkmPanel">Yönet</button></div>`:''}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)bkmLoad().catch(()=>{})});
 (async function start(){
   try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.keys().then(k=>k.forEach(x=>caches.delete(x)))}catch(e){}
-  const had=cacheLoad();render();
+  const had=cacheLoad();render();const pK=safe(bkmLoad());
   const pS=safe(sb.auth.getSession());let ok=false;try{ok=await loadBooks()}catch(e){console.error(e);S.netErr=S.netErr||e.message||'hata';S.loaded=true}softRender();
   if(!ok&&S.netErr)toast(had?'Sunucuya ulaşılamadı, kayıtlı liste gösteriliyor':'Sunucuya ulaşılamadı. Biraz sonra tekrar dene.');
   const rs=await pS;const session=rs&&rs.data&&rs.data.session;await onUser(session&&session.user);
