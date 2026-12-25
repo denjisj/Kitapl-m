@@ -13,7 +13,10 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,600;1,9..144,800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://pnnukgjkthoiqbutxsuu.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,600;1,9..144,800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Onest:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,600;1,9..144,800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Onest:wght@400;500;600;700&display=swap"></noscript>
 <style>
 /* ============================================================
    SesliNovel — "Gece denizi" tasarım sistemi
@@ -587,6 +590,7 @@ header.sub .hbell{display:none}
 .chx .pubn{flex:none;gap:5px;padding-left:10px;padding-right:10px}.chx .pubn svg{width:14px;height:14px}
 .ch .pk{flex:none;display:inline-flex;align-items:center;gap:3px;margin-right:2px;color:var(--mu2);font-variant-numeric:tabular-nums}.ch .pk svg{width:13px;height:13px}
 .rmeta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:-6px 0 22px;font:500 13px/1.4 var(--sans);color:var(--mu)}.rmeta:empty{display:none}.rmeta span{display:inline-flex;align-items:center;gap:5px}.rmeta svg{width:15px;height:15px;opacity:.85}
+.iab{position:relative;padding:14px 16px;margin:4px 0 14px;border-radius:16px;background:var(--ac-soft);border:1px solid rgba(var(--acr),.35);display:flex;flex-direction:column;gap:3px;font-size:14px}.iab span{font-size:13px;color:var(--mu);line-height:1.45}.iabx{position:absolute;top:6px;right:8px;width:32px;height:32px;font-size:22px;color:var(--mu);background:none;border:0}
 </style>
 </head>
 <body>
@@ -616,8 +620,8 @@ header.sub .hbell{display:none}
 <input type="file" id="audioFiles" accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.wav" multiple hidden>
 <input type="file" id="avatarFile" accept="image/*" hidden>
 <input type="file" id="epubFile" accept=".epub,application/epub+zip" hidden>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+<script>if(typeof supabase==="undefined")document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"><\/script>')</script>
 <script>
 const AYAR={URL:"https://pnnukgjkthoiqbutxsuu.supabase.co",KEY:"sb_publishable_aM1geHHmhjKoHpFOOs9Z1Q_MVOAV7MT",ADMIN:"erenats13@gmail.com",SORUMLU:"SesliNovel",ILETISIM:"",KVKK_TARIH:"16 Aralık 2026"};
 const BUCKET='sesli-kitaplar';
@@ -859,18 +863,34 @@ const isSched=c=>!!c.yayin&&new Date(c.yayin)>new Date();
 // Okur için: zamanı gelmemiş bölümün metni varsa metin olarak görünür, sesi tarihi gelince açılır; metni olmayan planlı bölüm gizlenir
 function applyVis(){const adm=isAdmin(),T=S.txt||new Set();S.books=(S.raw||[]).map(b=>({...b,bolumler:adm?b.bolumler:b.bolumler.filter(c=>!isSched(c)||T.has(c.id)).map(c=>isSched(c)?{...c,dosya_url:'',sure:null,sesY:c.yayin}:c)}))}
 const pubT=c=>Math.max(+new Date(c.created_at||0),c.yayin?+new Date(c.yayin):0);
+// Açılışta bütün istekler aynı anda gider; sonuç cihazda saklanır, sonraki açılış beklemeden başlar
+const safe=p=>Promise.resolve(p).then(r=>r,e=>({error:e||{message:'ağ hatası'}}));
 async function loadBooks(){
-  const{data,error}=await sb.from('sesli_kitaplar').select('*').order('created_at',{ascending:false});if(error)fail(error);
-  let chs=[];try{chs=await loadChapters()}catch(e){fail(e)}
-  const by={};chs.forEach(c=>{const k=String(c.kitap_id);(by[k]||(by[k]=[])).push(c)});
-  S.raw=(data||[]).map(b=>{const{bolumler:_x,...rest}=b;return{...rest,bolumler:(by[String(b.id)]||[]).sort(chOrder)}});applyVis();
-  try{const d=await sb.from('sn_duyuru').select('*').eq('id',1).maybeSingle();S.duyuru=d.error?null:d.data}catch(e){S.duyuru=null}try{const T=new Set();for(let o=0;o<100000;o+=1000){const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).order('id').range(o,o+999);if(r.error)break;(r.data||[]).forEach(x=>T.add(x.id));if(!r.data||r.data.length<1000)break}S.txt=T;applyVis()}catch(e){}
-  try{const r=await sb.rpc('sn_okur_sayilari');S.okSay={};(r.data||[]).forEach(x=>S.okSay[x.kitap_id]=+x.sayi)}catch(e){}
-  try{const r=await sb.rpc('sn_izlenme_sayilari');if(!r.error){S.izSay={};(r.data||[]).forEach(x=>S.izSay[x.kitap_id]={d:+x.dinlenme||0,o:+x.okunma||0})}}catch(e){}
-  try{const since=new Date(Date.now()-30*864e5).toISOString();let r=await sb.from('sesli_bolumler').select('kitap_id,created_at,yayin').or(`created_at.gt.${since},yayin.gt.${since}`).limit(1000);
-    if(r.error)r=await sb.from('sesli_bolumler').select('kitap_id,created_at').order('created_at',{ascending:false}).limit(500);
-    S.lastCh={};if(!r.error)(r.data||[]).forEach(x=>{const k=String(x.kitap_id),pt=pubT(x);if(pt>Date.now())return;if(!S.lastCh[k]||pt>+new Date(S.lastCh[k]))S.lastCh[k]=new Date(pt).toISOString()})}catch(e){S.lastCh={}}
-  S.loaded=true}
+  const since=new Date(Date.now()-30*864e5).toISOString();
+  const [rb,rc,rd,ro,ri,rl]=await Promise.all([
+    safe(sb.from('sesli_kitaplar').select('*').order('created_at',{ascending:false})),
+    loadChapters().then(rows=>({rows}),e=>({error:e})),
+    safe(sb.from('sn_duyuru').select('*').eq('id',1).maybeSingle()),
+    safe(sb.rpc('sn_okur_sayilari')),safe(sb.rpc('sn_izlenme_sayilari')),
+    safe(sb.from('sesli_bolumler').select('kitap_id,created_at,yayin').or(`created_at.gt.${since},yayin.gt.${since}`).limit(1000))]);
+  if(rb.error||rc.error){S.netErr=(rb.error||rc.error).message||'bağlantı hatası';console.error(rb.error||rc.error);if(!S.raw||!S.raw.length)S.loaded=true;return false}
+  S.netErr='';const chs=rc.rows,by={};chs.forEach(c=>{const k=String(c.kitap_id);(by[k]||(by[k]=[])).push(c)});
+  S.raw=(rb.data||[]).map(b=>{const{bolumler:_x,...rest}=b;return{...rest,bolumler:(by[String(b.id)]||[]).sort(chOrder)}});
+  if(chs.length&&'metinli' in chs[0])S.txt=new Set(chs.filter(c=>c.metinli).map(c=>c.id));
+  else{try{const T=new Set();for(let o=0;o<100000;o+=1000){const r=await sb.from('sesli_bolumler').select('id').not('metin','is',null).order('id').range(o,o+999);if(r.error)break;(r.data||[]).forEach(x=>T.add(x.id));if(!r.data||r.data.length<1000)break}S.txt=T}catch(e){}}
+  applyVis();S.duyuru=rd.error?null:rd.data;
+  const arr=x=>Array.isArray(x)?x:[];
+  if(!ro.error){S.okSay={};arr(ro.data).forEach(x=>S.okSay[x.kitap_id]=+x.sayi)}
+  if(!ri.error){S.izSay={};arr(ri.data).forEach(x=>S.izSay[x.kitap_id]={d:+x.dinlenme||0,o:+x.okunma||0})}
+  let r=rl;if(r.error)r=await safe(sb.from('sesli_bolumler').select('kitap_id,created_at').order('created_at',{ascending:false}).limit(500));
+  S.lastCh={};if(!r.error)arr(r.data).forEach(x=>{const k=String(x.kitap_id),pt=pubT(x);if(pt>Date.now())return;if(!S.lastCh[k]||pt>+new Date(S.lastCh[k]))S.lastCh[k]=new Date(pt).toISOString()});
+  S.loaded=true;cacheSave();return true}
+const CK='sn.cache1';
+function cacheSave(){try{const j=JSON.stringify({t:Date.now(),raw:S.raw,txt:[...S.txt],okSay:S.okSay,izSay:S.izSay,lastCh:S.lastCh,duyuru:S.duyuru});if(j.length<4e6)localStorage.setItem(CK,j)}catch(e){try{localStorage.removeItem(CK)}catch(x){}}}
+function cacheLoad(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||!Array.isArray(c.raw)||Date.now()-c.t>14*864e5)return false;
+  S.raw=c.raw;S.txt=new Set(c.txt||[]);S.okSay=c.okSay||{};S.izSay=c.izSay||{};S.lastCh=c.lastCh||{};S.duyuru=c.duyuru||null;applyVis();S.loaded=true;return true}catch(e){return false}}
+// yazı yazılırken ekranı yeniden çizme; bitince çiz
+function softRender(){const a=document.activeElement;if(a&&a.closest&&a.closest('#view')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){if(!S.pendR){S.pendR=true;a.addEventListener('blur',()=>{S.pendR=false;render()},{once:true})}return}render()}
 async function loadMine(){
   try{S.prog=JSON.parse(localStorage.getItem('sn.prog')||'{}')}catch(e){S.prog={}}
   S.fav=new Set();S.takip={};S.nt=[];S.days={};S.rd={};S.dbErr='';if(!S.me)return;const id=S.me.id;
@@ -977,11 +997,13 @@ function featHtml(skip){const c=S.books.filter(b=>b.id!==skip&&b.bolumler.some(x
   return `<button class="feat" data-act="open" data-id="${b.id}">${u?`<span class="fbg" style="background-image:url('${esc(u)}')"></span>`:`<span class="fbg" style="background:${PAL[hsh((b.baslik||'')+(b.yazar||''))%PAL.length]}"></span>`}${cover(b,104)}<span class="fb2"><small>Öne çıkan seri</small><b>${esc(b.baslik)}</b><em>${esc(b.yazar||'')}${b.yazar?' · ':''}${d.ad} · ${b.bolumler.length} bölüm</em>${b.aciklama?`<span class="fd">${esc(b.aciklama)}</span>`:''}<span class="fcta" data-act="playB" data-id="${b.id}">${I.play} Dinlemeye başla</span></span></button>`}
 function vHome(){
   if(!S.loaded)return LOAD;
+  const iab=INAPP&&!localStorage.getItem('sn.iab')?`<div class="iab iabTop">${inappHtml().replace(/^<div class="iab">|<\/div>$/g,'')}<button class="iabx" data-act="iabX" aria-label="Kapat">×</button></div>`:'';
+  if(!S.books.length&&S.netErr)return `<div class="empty">${I.head}<h3>Şu an bağlanamıyoruz</h3><p>Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.</p><button class="btn pri" style="margin-top:14px" data-act="retry">Tekrar dene</button></div>`;
   if(!S.books.length)return `<div class="empty">${I.head}<h3>Henüz kitap yok</h3><p>${isAdmin()?'Sağ üstteki + ile ilk kitabı ekle.':'Yakında burada olacak.'}</p></div>`;
   const d=S.htab==='dev',tl=allTurs(),h=contList()[0],pr=h&&S.prog[h.id];
   const feat=!S.q&&!d&&!S.tur&&(!h||S.books.length>1)?featHtml(h&&h.id):'';
   const hero=h&&!S.q&&!d?`<button class="hero" data-act="open" data-id="${h.id}" style="--c:${PAL[hsh((h.baslik||'')+(h.yazar||''))%PAL.length]}">${cover(h,70)}<span class="hb"><small>Kaldığın yer</small><b>${esc(h.baslik)}</b><em>${esc((h.bolumler[pr.bolum]||{}).baslik||'Bölüm '+(pr.bolum+1))}</em><i class="hbar"><u style="width:${Math.round(pr.bolum/Math.max(1,h.bolumler.length)*100)}%"></u></i></span><span class="hp" data-act="playB" data-id="${h.id}">${I.play}</span></button>`:'';
-  return hero+feat+`<div class="seg"><button class="${d?'':'on'}" data-act="htab" data-k="hepsi">Tümü · ${S.books.length}</button><button class="${d?'on':''}" data-act="htab" data-k="dev">Devam et · ${contList().length}</button></div>`
+  return iab+hero+feat+`<div class="seg"><button class="${d?'':'on'}" data-act="htab" data-k="hepsi">Tümü · ${S.books.length}</button><button class="${d?'on':''}" data-act="htab" data-k="dev">Devam et · ${contList().length}</button></div>`
    +(tl.length?`<div class="filters">${['',...tl].map(x=>`<button class="${(S.tur||'')===x?'on':''}" data-act="tur" data-k="${esc(x)}">${x?esc(x):'Hepsi'}</button>`).join('')}</div>`:'')
    +`<div class="search">${I.search}<input data-inp="q" placeholder="Kitap veya yazar ara" value="${esc(S.q)}"></div><div id="items">${items()}</div><div class="foot">© ${new Date().getFullYear()} SesliNovel · <a href="#/kvkk">KVKK Aydınlatma Metni</a></div>`}
 const libCard=b=>{const p=S.prog[b.id],o=S.oku[b.id];return `<button class="gi" data-act="open" data-id="${b.id}">${cover(b,300)}${S.fav.has(b.id)?'<span class="fb">❤</span>':''}<div class="t">${esc(b.baslik)}</div><div class="a">${esc(b.yazar||'')}</div>${durBadge(b)}${lbar(b)}<div class="m">${p&&p.bitti?'<span>✓ Bitti</span>':p?`<span>${I.head}${p.bolum+1}</span>`:''}${o?`<span>${I.book}${o.i+1}</span>`:''}</div></button>`};
@@ -1186,8 +1208,8 @@ function vProf(){
 function sheet(html,kind,title,right){S.sheet=kind;$('#sheet').innerHTML=`<div class="grab"></div><div class="shd"><button class="x" data-act="close">${right||'Kapat'}</button><h3>${esc(title||'')}</h3><span style="width:44px"></span></div>`+html;$('#sw').hidden=false;document.body.style.overflow='hidden'}
 function closeSheet(){S.sheet=null;$('#sw').hidden=true;document.body.style.overflow=''}
 function openLogin(){sheet(`<div style="text-align:center;padding:10px 0 6px"><img src="/logo.png" alt="" style="width:84px;height:84px;border-radius:22px;margin:0 auto"><h2 style="font:italic 800 24px 'Fraunces',Georgia,serif;margin:12px 0 4px">SesliNovel'e giriş</h2><p class="muted small">Dinleme geçmişin tüm cihazlarında senkron kalır.</p></div>
-  <button class="btn full" style="background:var(--card);border:1px solid var(--line);margin-top:10px" data-act="google">Google ile devam et</button>
-  <div class="small muted" style="text-align:center;margin:16px 0 8px">ya da e-posta ile giriş bağlantısı al</div>
+  ${inappHtml()}<button class="btn full" style="background:var(--card);border:1px solid var(--line);margin-top:10px${INAPP?';opacity:.55':''}" data-act="google">Google ile devam et</button>
+  <div class="small muted" style="text-align:center;margin:16px 0 8px">ya da e-posta ile giriş kodu al</div>
   <form id="mailForm" class="row"><input class="inp" id="mailIn" type="email" placeholder="ornek@mail.com" autocomplete="email"><button class="btn pri">Gönder</button></form><p class="legal">Kişisel verilerinin nasıl işlendiğini <a href="#/kvkk">KVKK Aydınlatma Metni</a>'nde okuyabilirsin.</p>`,'login','')}
 function turPick(px,sel){S.tsel=[...sel];S.tpx=px;return `<input type="hidden" id="${px}_tur" value="${esc(S.tsel.join(', '))}"><div class="tp" id="tp">${tpChips()}</div><div class="tpadd"><input class="inp" id="tpIn" maxlength="30" placeholder="Yeni tür, örn. Fantezi" enterkeyhint="done"><button class="btn sm" data-act="tpAdd" type="button">Ekle</button></div>`}
 function tpChips(){return [...new Set([...allTurs(),...S.tsel])].sort((a,b)=>a.localeCompare(b,'tr')).map(x=>`<button type="button" class="chip ${S.tsel.includes(x)?'on':''}" data-act="tpT" data-k="${esc(x)}">${esc(x)}</button>`).join('')}
@@ -1203,9 +1225,11 @@ function bookForm(){if(!isAdmin())return;
 
 /* ---------- yönetici: kitap, bölüm, EPUB ---------- */
 function fileDur(f){return new Promise(res=>{const a=document.createElement('audio'),u=URL.createObjectURL(f);a.preload='metadata';a.onloadedmetadata=()=>{const d=a.duration;URL.revokeObjectURL(u);res(isFinite(d)?Math.round(d):null)};a.onerror=()=>{URL.revokeObjectURL(u);res(null)};a.src=u})}
-async function upload(path,f,type){const up=await sb.storage.from(BUCKET).upload(path,f,{contentType:type||f.type||'application/octet-stream'});if(up.error)throw up.error;return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl}
+async function upload(path,f,type){const up=await sb.storage.from(BUCKET).upload(path,f,{contentType:type||f.type||'application/octet-stream',cacheControl:'31536000'});if(up.error)throw up.error;return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl}
+function needZip(){if(window.JSZip)return Promise.resolve();const ld=u=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+  return ld('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js').catch(()=>ld('https://unpkg.com/jszip@3.10.1/dist/jszip.min.js'))}
 async function epubParse(f){
-  const z=await JSZip.loadAsync(f),P=new DOMParser(),rd=async p=>await z.file(p).async('string');
+  await needZip();const z=await JSZip.loadAsync(f),P=new DOMParser(),rd=async p=>await z.file(p).async('string');
   const cont=P.parseFromString(await rd('META-INF/container.xml'),'application/xml'),op=cont.querySelector('rootfile').getAttribute('full-path'),dir=op.replace(/[^/]*$/,'');
   const opf=P.parseFromString(await rd(op),'application/xml'),man={};
   opf.querySelectorAll('manifest > item').forEach(i=>man[i.getAttribute('id')]={h:i.getAttribute('href'),t:i.getAttribute('media-type')||'',p:i.getAttribute('properties')||''});
@@ -1240,9 +1264,9 @@ function schedHtml(){const s=Object.assign({h:24},S.sched||{});const def=new Dat
   <div ${s.on?'':'hidden'} id="schBox"><label class="f">İlk bölümün yayın zamanı</label><input class="inp" type="datetime-local" id="schStart" value="${esc(v)}" data-inp="sch">
   <label class="f">Birden fazla bölüm eklersen aralarındaki süre</label><div class="dsel" style="grid-template-columns:repeat(3,1fr)">${[[0,'Hepsi aynı anda'],[24,'Günde bir'],[12,'12 saatte bir'],[6,'6 saatte bir'],[48,'2 günde bir'],[168,'Haftada bir']].map(([h,n])=>`<button type="button" class="chip ${(+s.h||0)===h?'on':''}" data-act="schH" data-v="${h}">${n}</button>`).join('')}</div></div></div></div>`}
 /* ---------- binlerce bölüm: tamamını sayfa sayfa yükle ---------- */
-async function loadChapters(){let cols='id,kitap_id,sira,baslik,sure,dosya_url,yayin';
+async function loadChapters(){let cols='';
   const q=(o,cnt)=>sb.from('sesli_bolumler').select(cols,cnt?{count:'exact'}:undefined).order('kitap_id').order('sira').order('id').range(o,o+999);
-  let r=await q(0,true);if(r.error){cols='id,kitap_id,sira,baslik,sure,dosya_url';r=await q(0,true)}if(r.error)throw r.error;
+  let r;for(const cs of['id,kitap_id,sira,baslik,sure,dosya_url,yayin,metinli','id,kitap_id,sira,baslik,sure,dosya_url,yayin','id,kitap_id,sira,baslik,sure,dosya_url']){cols=cs;r=await q(0,true);if(!r.error)break}if(r.error)throw r.error;
   const all=[...(r.data||[])];
   if(r.count!=null){const offs=[];for(let o=1000;o<r.count;o+=1000)offs.push(o);
     for(let i=0;i<offs.length;i+=4){const rs=await Promise.all(offs.slice(i,i+4).map(o=>q(o)));for(const x of rs){if(x.error)throw x.error;all.push(...(x.data||[]))}}}
@@ -1574,11 +1598,22 @@ function matchSheet(){const b=S.books.find(x=>x.id===S.pend.kid);
   <button class="btn pri full" style="margin-top:18px" data-act="matchGo">Eşleştir ve kaydet</button>`,'match','EPUB eşleştir','Vazgeç')}
 async function delTxtRows(kid){for(const f of [q=>q.eq('dosya_url',''),q=>q.is('dosya_url',null)]){const{error}=await f(sb.from('sesli_bolumler').delete().eq('kitap_id',kid));if(error)throw error}}
 const bookOf=el=>S.books.find(x=>x.id===el.dataset.id);
+const INAPP=/TikTok|musical_ly|Bytedance|Instagram|FBAN|FBAV|FB_IAB|Snapchat|Twitter|LinkedInApp|; wv\)/i.test(navigator.userAgent),IOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+const INAPP_N=/TikTok|musical_ly|Bytedance/i.test(navigator.userAgent)?'TikTok':/Instagram/i.test(navigator.userAgent)?'Instagram':/FBAN|FBAV|FB_IAB/i.test(navigator.userAgent)?'Facebook':'uygulama';
+function openExt(){const u=location.href;
+  if(IOS)location.href='x-safari-'+u;
+  else location.href=`intent://${location.host}${location.pathname}${location.search}${location.hash}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u)};end`;
+  setTimeout(()=>toast(IOS?'Açılmadıysa sağ alttaki ⋯ menüsünden “Tarayıcıda aç”ı seç':'Açılmadıysa sağ üstteki ⋮ menüsünden “Tarayıcıda aç”ı seç'),1200)}
+const inappHtml=()=>INAPP?`<div class="iab"><b>${INAPP_N} içinden açtın</b><span>Bu tarayıcıda Google ile giriş çalışmaz ve ekran kapanınca ses durabilir. Siteyi telefonunun tarayıcısında aç.</span><div class="row" style="gap:8px;margin-top:10px"><button class="btn sm pri" data-act="openExt">Tarayıcıda aç</button><button class="btn sm" data-act="copyLink">Bağlantıyı kopyala</button></div></div>`:'';
 const A={
   open:el=>go('#/kitap/'+el.dataset.id),
   back:()=>history.length>1?history.back():go('#/ana'),
-  close:()=>closeSheet(),login:()=>openLogin(),
-  google:async()=>{const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)toast('Giriş başlatılamadı')},
+  close:()=>closeSheet(),login:()=>openLogin(),retry:()=>location.reload(),
+  openExt:()=>openExt(),copyLink:async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname);toast('Bağlantı kopyalandı, tarayıcına yapıştır')}catch(e){prompt('Bağlantıyı kopyala:',location.origin+location.pathname)}},
+  iabX:()=>{try{localStorage.setItem('sn.iab','1')}catch(e){}const b=$('.iabTop');if(b)b.remove()},
+  google:async()=>{if(INAPP){toast(`${INAPP_N} tarayıcısında Google girişi çalışmaz. Siteyi tarayıcıda aç ya da e-posta ile gir.`);return}
+    const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)toast('Giriş başlatılamadı: '+(error.message||''))},
+  otpGo:()=>otpVerify(),otpBack:()=>openLogin(),otpAgain:()=>{if(S.otp)sendOtp(S.otp.mail,true)},
   logout:async()=>{persist();await sb.auth.signOut();location.hash='#/ana';location.reload()},
   newBook:()=>bookForm(),
   saveBook:el=>saveBook(el),
@@ -1791,8 +1826,33 @@ document.addEventListener('pointerover',e=>{const h=e.target.closest&&e.target.c
   h.parentNode.classList.add('on');const r=h.getBoundingClientRect();tp.textContent=h.dataset.tip;tp.hidden=false;const w=tp.offsetWidth/2+8;tp.style.left=Math.min(innerWidth-w,Math.max(w,r.left+r.width/2))+'px';tp.style.top=Math.max(60,r.top+r.height*.25)+'px'});
 document.addEventListener('scroll',()=>{const tp=$('#ptip');if(tp)tp.hidden=true},true);
 document.addEventListener('keydown',e=>{if(e.target.id==='tpIn'&&e.key==='Enter'){e.preventDefault();A.tpAdd()}});
-document.addEventListener('submit',async e=>{if(e.target.id!=='mailForm')return;e.preventDefault();const m=$('#mailIn').value.trim();if(!m)return;
-  const{error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname}});toast(error?'Gönderilemedi':'Giriş bağlantısı e-postana gönderildi');if(!error)closeSheet()});
+function otpErr(e){const m=(e&&e.message||'').toLowerCase(),st=e&&e.status;
+  if(st===429||/rate limit|too many|security purposes/.test(m))return 'Şu an çok fazla giriş isteği var. Birkaç dakika sonra tekrar dene'+(INAPP?'.':' ya da Google ile gir.');
+  if(/invalid|format/.test(m)&&/email/.test(m))return 'E-posta adresi geçersiz görünüyor.';
+  if(/signups? not allowed|disabled/.test(m))return 'Yeni hesap açma şu an kapalı.';
+  if(/fetch|network|failed/.test(m))return 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.';
+  return 'Gönderilemedi: '+(e&&e.message||'bilinmeyen hata')}
+let otpBusy=false;
+function otpLast(m){try{const o=JSON.parse(localStorage.getItem('sn.otpT')||'{}');return o.m===m?o.t:0}catch(e){return 0}}
+function otpSheet(m){sheet(`<div style="text-align:center;padding:6px 0 4px"><h2 style="font:italic 800 22px 'Fraunces',Georgia,serif;margin:6px 0">E-postanı kontrol et</h2>
+    <p class="muted small" style="margin:6px 0 0"><b>${esc(m)}</b> adresine giriş e-postası gönderdik. Gelmediyse spam klasörüne bak.</p></div>
+    <label class="f">E-postadaki kodu yaz</label><input class="inp" id="otpIn" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Kod" style="font-size:22px;letter-spacing:.3em;text-align:center">
+    <button class="btn pri full" style="margin-top:12px" data-act="otpGo">Giriş yap</button>
+    <p class="small muted" style="margin:12px 2px 0">E-postadaki bağlantıya da tıklayabilirsin. Bağlantı başka bir tarayıcıda açılırsa giriş orada olur; bu sayfada giriş için kodu kullan.</p>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><button class="btn sm" data-act="otpBack">E-postayı değiştir</button><button class="btn sm" data-act="otpAgain">Tekrar gönder</button></div>`,'login','');
+  setTimeout(()=>{const i=$('#otpIn');if(i)i.focus()},300)}
+async function sendOtp(m,again){if(otpBusy)return;const w=60000-(Date.now()-otpLast(m));
+  if(w>0){S.otp={mail:m,t:otpLast(m)};toast(Math.ceil(w/1000)+' sn sonra tekrar gönderebilirsin');if(!again)otpSheet(m);return}
+  otpBusy=true;const btn=document.querySelector('#mailForm button,[data-act=otpAgain]');if(btn)btn.disabled=true;let error=null;
+  try{({error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname}}))}catch(e){error=e}finally{otpBusy=false;if(btn)btn.disabled=false}
+  if(error){toast(otpErr(error));if(/after \d+ sec/i.test(error.message||'')&&otpLast(m))otpSheet(m);return}
+  try{localStorage.setItem('sn.otpT',JSON.stringify({m,t:Date.now()}))}catch(e){}S.otp={mail:m,t:Date.now()};otpSheet(m);
+  if(again)toast('Yeniden gönderildi')}
+async function otpVerify(){const i=$('#otpIn'),tok=(i&&i.value||'').replace(/\s/g,'');if(!S.otp||tok.length<6){toast('Kodu yaz');return}
+  const{error}=await sb.auth.verifyOtp({email:S.otp.mail,token:tok,type:'email'});
+  if(error){toast(/expired|invalid/i.test(error.message||'')?'Kod hatalı ya da süresi dolmuş':otpErr(error));return}closeSheet();toast('Giriş yapıldı')}
+document.addEventListener('submit',async e=>{if(e.target.id!=='mailForm')return;e.preventDefault();const m=$('#mailIn').value.trim();if(!m)return;sendOtp(m)});
+document.addEventListener('keydown',e=>{if(e.target.id==='otpIn'&&e.key==='Enter'){e.preventDefault();otpVerify()}});
 $('#avatarFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!S.me)return;
   try{const im=await createImageBitmap(f),s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);
     const url=c.toDataURL('image/jpeg',.82),{error}=await sb.from('profiller').update({avatar:url}).eq('id',S.me.id);if(error)throw error;S.profile.avatar=url;render();toast('Fotoğraf güncellendi')}catch(x){fail(x)}});
@@ -1807,8 +1867,10 @@ $('#epubFile').addEventListener('change',async e=>{const f=e.target.files[0];e.t
 $('#tabs').innerHTML='<div class="sidebrand"><img src="/logo.png" alt=""><span>Sesli<b>Novel</b></span></div>'+[['ana','Dinle',I.head],['kitaplik','Kitaplığım',I.lib],['profil','Profil',I.user]].map(([k,t,i])=>`<button data-t="${k}" onclick="go('#/${k}')">${i}<span>${t}</span></button>`).join('');
 (async function start(){
   try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.keys().then(k=>k.forEach(x=>caches.delete(x)))}catch(e){}
-  render();await loadBooks();
-  const{data:{session}}=await sb.auth.getSession();await onUser(session&&session.user);
+  const had=cacheLoad();render();
+  const pS=safe(sb.auth.getSession());let ok=false;try{ok=await loadBooks()}catch(e){console.error(e);S.netErr=S.netErr||e.message||'hata';S.loaded=true}softRender();
+  if(!ok&&S.netErr)toast(had?'Sunucuya ulaşılamadı, kayıtlı liste gösteriliyor':'Sunucuya ulaşılamadı. Biraz sonra tekrar dene.');
+  const rs=await pS;const session=rs&&rs.data&&rs.data.session;await onUser(session&&session.user);
   sb.auth.onAuthStateChange((ev,s)=>{const u=s&&s.user;if((u&&u.id)!==(S.me&&S.me.id))onUser(u)})})();
 </script>
 </body>
