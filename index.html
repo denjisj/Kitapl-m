@@ -610,7 +610,7 @@ header.sub .hbell{display:none}
 #bakim .ft{margin-top:34px;display:flex;justify-content:center;opacity:.75}
 #bakim .pv{margin-top:26px}
 body.bkm{overflow:hidden}
-body.bkm #reader,body.bkm .mini,body.bkm .koiLayer{display:none!important}
+body.bkm #reader,body.bkm .mini,body.bkm .koiLayer,body.bkm header,body.bkm nav.tabs,body.bkm #view,body.bkm .dyr,body.bkm .iab{display:none!important}
 .bkmbar{display:flex;align-items:center;gap:10px;margin:2px 0 14px;padding:10px 12px 10px 14px;border-radius:14px;background:color-mix(in srgb,var(--ac) 16%,var(--card));border:1px solid color-mix(in srgb,var(--ac) 40%,transparent);font:600 13.5px/1.35 var(--sans);color:var(--ink)}
 .bkmbar span{flex:1}
 .bkmbar i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ac)}
@@ -907,9 +907,10 @@ async function loadBooks(){
   if(!ri.error){S.izSay={};arr(ri.data).forEach(x=>S.izSay[x.kitap_id]={d:+x.dinlenme||0,o:+x.okunma||0})}
   let r=rl;if(r.error)r=await safe(sb.from('sesli_bolumler').select('kitap_id,created_at').order('created_at',{ascending:false}).limit(500));
   S.lastCh={};if(!r.error)arr(r.data).forEach(x=>{const k=String(x.kitap_id),pt=pubT(x);if(pt>Date.now())return;if(!S.lastCh[k]||pt>+new Date(S.lastCh[k]))S.lastCh[k]=new Date(pt).toISOString()});
+  if(S.bkm&&S.bkm.bakim&&bkmAdm())await bkmSign(true);
   S.loaded=true;cacheSave();return true}
 const CK='sn.cache1';
-function cacheSave(){if(bkmGated()||!(S.raw||[]).length)return;try{const j=JSON.stringify({t:Date.now(),raw:S.raw,txt:[...S.txt],okSay:S.okSay,izSay:S.izSay,lastCh:S.lastCh,duyuru:S.duyuru});if(j.length<4e6)localStorage.setItem(CK,j)}catch(e){try{localStorage.removeItem(CK)}catch(x){}}}
+function cacheSave(){if((S.bkm&&S.bkm.bakim)||!(S.raw||[]).length)return;try{const j=JSON.stringify({t:Date.now(),raw:S.raw,txt:[...S.txt],okSay:S.okSay,izSay:S.izSay,lastCh:S.lastCh,duyuru:S.duyuru});if(j.length<4e6)localStorage.setItem(CK,j)}catch(e){try{localStorage.removeItem(CK)}catch(x){}}}
 function cacheLoad(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||!Array.isArray(c.raw)||Date.now()-c.t>14*864e5)return false;
   S.raw=c.raw;S.txt=new Set(c.txt||[]);S.okSay=c.okSay||{};S.izSay=c.izSay||{};S.lastCh=c.lastCh||{};S.duyuru=c.duyuru||null;applyVis();S.loaded=true;return true}catch(e){return false}}
 // yazı yazılırken ekranı yeniden çizme; bitince çiz
@@ -969,7 +970,7 @@ async function ensureProfile(u){const m=u.user_metadata||{};let{data}=await sb.f
   if(data&&!data.kullanici_adi){const base=(((u.email||'').split('@')[0]||'okur').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9_.]/g,'')||'okur').slice(0,14).padEnd(3,'0');
     for(let k=0;k<5;k++){const c=k?base+Math.floor(1000+Math.random()*9000):base;const r=await sb.from('profiller').update({kullanici_adi:c}).eq('id',u.id);if(!r.error){S.profile.kullanici_adi=c;break}}}}
 async function onUser(u){S.me=u||null;S.authKnown=true;S.profile=null;applyVis();if(u)try{await ensureProfile(u)}catch(e){}
-  if(u){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}if(m){const r=await sb.rpc('sn_misafir_birlestir',{m});if(!r.error){GRD.clear();try{localStorage.removeItem('sn.mrd')}catch(e){}}}}if(isAdmin()&&S.bkm&&S.bkm.bakim&&!(S.raw||[]).length)try{await loadBooks()}catch(e){}
+  if(u){let m='';try{m=localStorage.getItem('sn.mid')||''}catch(e){}if(m){const r=await sb.rpc('sn_misafir_birlestir',{m});if(!r.error){GRD.clear();try{localStorage.removeItem('sn.mrd')}catch(e){}}}}if(isAdmin()&&S.bkm&&S.bkm.bakim){if(!(S.raw||[]).length)try{await loadBooks()}catch(e){}else await bkmSign()}
   await loadMine();await loadSet();render();loadNotifs()}
 function saveProg(id,bolum,saniye,bitti){S.prog[id]={bolum,saniye:Math.floor(saniye),bitti:!!bitti,t:Date.now()};
   try{localStorage.setItem('sn.prog',JSON.stringify(S.prog))}catch(e){}
@@ -982,6 +983,7 @@ function go(h){closeSheet();if(location.hash===h)render();else location.hash=h}
 addEventListener('hashchange',()=>{closeSheet();render()});
 const needLogin=()=>`<div class="empty">${I.user}<h3>Giriş yap</h3><p>Dinleme geçmişin, favorilerin ve profilin tüm cihazlarında senkron kalır.</p><button class="btn pri" data-act="login">Giriş yap</button></div>`;
 function render(){
+  if(bkmGated()){const v0=$('#view');if(v0)v0.innerHTML='';bkmApply();return}
   const r=R(),v=$('#view'),sub=r.n==='kitap'||r.n==='kvkk'||r.n==='panel';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(r.n==='kvkk'||r.n==='panel'?'profil':sub?'ana':r.n)));
   $('#hdr').classList.toggle('sub',sub);$('#hBack').classList.toggle('hide',!sub);
@@ -1708,14 +1710,14 @@ const A={
   dyA:el=>el.classList.toggle('on'),
   bkmPanel:()=>{S.ptab='bk';go('#/panel')},
   bkPrev:()=>{S.bkmPrev={bakim:true,bakim_bitis:$('#bkT').value||null,bakim_mesaj:$('#bkM').value.trim()||null};bkmApply()},
-  bkPrevX:()=>{S.bkmPrev=null;bkmApply()},
+  bkPrevX:()=>{S.bkmPrev=null;render()},
   bkTap:()=>{const n=Date.now();S.bkT=(S.bkT||[]).filter(t=>n-t<4000);S.bkT.push(n);if(S.bkT.length>=5&&!S.bkmPrev){S.bkT=[];if(S.me&&!isAdmin())toast('Bu hesap yönetici değil');else openLogin()}},
   bkSave:async el=>{const a=$('#bkA').classList.contains('on'),t=$('#bkT').value||null,m=$('#bkM').value.trim()||null;
     if(a&&!t&&!confirm('Bitiş tarihi boş, ekranda tarih yazmayacak. Yine de kaydedilsin mi?'))return;
     el.disabled=true;const row={bakim:a,bakim_bitis:t,bakim_mesaj:m,guncel:new Date().toISOString()};
     const{data,error}=await sb.from('sn_site').update(row).eq('id',1).select('bakim');el.disabled=false;
     if(error||(Array.isArray(data)&&!data.length)){if(error)fail(error);toast('Kaydedilemedi. Kurulum SQL\'ini çalıştırdın mı?');return}
-    S.bkm={...S.bkm,...row};try{localStorage.setItem(BKK,JSON.stringify(S.bkm))}catch(e){}
+    S.bkm={...S.bkm,...row};try{localStorage.setItem(BKK,JSON.stringify(S.bkm))}catch(e){}if(a)await bkmSign(true);else bkmUnsign();
     toast(a?'Bakım modu açık. Siteyi yalnızca sen görüyorsun':'Bakım modu kapalı. Site herkese açık');render()},
   dySave:async el=>{const m=$('#dyM').value.trim(),l=$('#dyL').value.trim(),a=$('#dyA').classList.contains('on');if(l&&!/^https:\/\//.test(l)){toast('Bağlantı https:// ile başlamalı');return}if(a&&!m){toast('Duyuru metni boş');return}
     el.disabled=true;const row={id:1,metin:m||null,link:l||null,aktif:a,guncel:new Date().toISOString()};const{error}=await sb.from('sn_duyuru').upsert(row);el.disabled=false;
@@ -1924,23 +1926,37 @@ function bkmHtml(){const d=S.bkmPrev||S.bkm||{},k=d.bakim_bitis?bkmKalan(d.bakim
    <p class="bnot">Kitaplığın, favorilerin ve kaldığın yer kayıtlı. Site açılınca kaldığın yerden devam edersin.</p>
    ${S.bkmPrev?'<div class="pv"><button class="btn pri" data-act="bkPrevX">Önizlemeyi kapat</button></div>':''}
    <div class="ft">${BRAND}</div></div>`}
+function bkmPurge(){try{if(!au.paused)au.pause()}catch(e){}if(S.bkmPrev)return;
+  try{localStorage.removeItem(CK)}catch(e){}if(S.sheet&&S.sheet!=='login')try{closeSheet()}catch(e){}
+  if((S.raw||[]).length||(S.books||[]).length){S.raw=[];S.books=[];S.txt=new Set();S.lastCh={};S.okSay={};S.izSay={}}
+  try{if(au.getAttribute('src')){au.removeAttribute('src');au.load()}}catch(e){}P.id=null;
+  const rb=$('#rB');if(rb)rb.innerHTML='';const v=$('#view');if(v)v.innerHTML=''}
+var PUBM='/storage/v1/object/public/sesli-kitaplar/';
+async function bkmSign(force){if(!(S.bkm&&S.bkm.bakim)||!bkmAdm())return;if(!force&&S.bkmSignT&&Date.now()-S.bkmSignT<36e5&&!(S.raw||[]).some(b=>b.bolumler.some(c=>c.dosya_url&&!c.pu&&c.dosya_url.includes(PUBM))))return;
+  const L=[];(S.raw||[]).forEach(b=>(b.bolumler||[]).forEach(c=>{const u=c.pu||c.dosya_url;if(u&&u.includes(PUBM)){c.pu=u;L.push(c)}}));if(!L.length)return;
+  try{const st=sb.storage.from('sesli-kitaplar');if(!st.createSignedUrls)return;const paths=L.map(c=>decodeURIComponent(c.pu.split(PUBM)[1].split('?')[0]));
+    for(let i=0;i<L.length;i+=400){const{data,error}=await st.createSignedUrls(paths.slice(i,i+400),86400);if(error||!Array.isArray(data))return;data.forEach((d,k)=>{const u=d&&(d.signedUrl||d.signedURL);if(u)L[i+k].dosya_url=u})}
+    S.bkmSignT=Date.now();applyVis()}catch(e){console.error(e)}}
+function bkmUnsign(){(S.raw||[]).forEach(b=>(b.bolumler||[]).forEach(c=>{if(c.pu){c.dosya_url=c.pu;delete c.pu}}));S.bkmSignT=0;applyVis()}
 var bkmLast='';
 function bkmApply(){let el=$('#bakim');
   if(!bkmGated()){if(el){el.remove();bkmLast=''}document.body.classList.remove('bkm');return}
   if(!el){el=document.createElement('div');el.id='bakim';el.setAttribute('role','main');document.body.appendChild(el)}
   const h=bkmHtml();if(h!==bkmLast){el.innerHTML=h;bkmLast=h}document.body.classList.add('bkm');
-  try{if(!au.paused)au.pause()}catch(e){}
+  bkmPurge();
   if(location.hash==='#/yonetici'&&!S.me&&!S.bkmAsk&&!S.bkmPrev){S.bkmAsk=true;openLogin()}}
 async function bkmLoad(){const was=bkmGated();const{data,error}=await sb.from('sn_site').select('bakim,bakim_bitis,bakim_mesaj,guncel').eq('id',1).maybeSingle();
   if(error||!data)return;S.bkm=data;try{localStorage.setItem(BKK,JSON.stringify(data))}catch(e){}bkmApply();
+  if(data.bakim&&bkmAdm()&&(S.raw||[]).length)await bkmSign();else if(!data.bakim)bkmUnsign();
   if(!!bkmBar()!==!!$('#view .bkmbar'))softRender();
   if(was&&!bkmGated()&&!(S.raw||[]).length){try{await loadBooks()}catch(e){}softRender()}}
 function bkmBar(){return isAdmin()&&S.bkm&&S.bkm.bakim&&!S.bkmPrev?`<div class="bkmbar"><i></i><span>Bakım modu açık. Ziyaretçiler bakım ekranını görüyor, siteyi yalnızca sen görüyorsun.</span><button class="btn sm" data-act="bkmPanel">Yönet</button></div>`:''}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bkmLoad().catch(()=>{})});
 (async function start(){
   try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.keys().then(k=>k.forEach(x=>caches.delete(x)))}catch(e){}
-  const had=cacheLoad();render();const pK=safe(bkmLoad());
-  const pS=safe(sb.auth.getSession());let ok=false;try{ok=await loadBooks()}catch(e){console.error(e);S.netErr=S.netErr||e.message||'hata';S.loaded=true}softRender();
+  const pK=safe(bkmLoad());let had=false;render();
+  if(!bkmGated()){await Promise.race([pK,new Promise(r=>setTimeout(r,1500))]);if(!bkmGated()){had=cacheLoad();render()}}
+  const pS=safe(sb.auth.getSession());let ok=false;if(bkmGated()){ok=true;S.loaded=true}else try{ok=await loadBooks()}catch(e){console.error(e);S.netErr=S.netErr||e.message||'hata';S.loaded=true}softRender();
   if(!ok&&S.netErr)toast(had?'Sunucuya ulaşılamadı, kayıtlı liste gösteriliyor':'Sunucuya ulaşılamadı. Biraz sonra tekrar dene.');
   const rs=await pS;const session=rs&&rs.data&&rs.data.session;await onUser(session&&session.user);
   sb.auth.onAuthStateChange((ev,s)=>{const u=s&&s.user;if((u&&u.id)!==(S.me&&S.me.id))onUser(u)})})();
